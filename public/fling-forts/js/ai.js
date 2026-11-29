@@ -4,7 +4,7 @@ import { guarded, fortSpan, AMMO, isOpen, heroOk, ultReady, ultimate, autoBuild,
 export const LEVELS = {
   // owner 2026-11-25: the computer was too hard (every level fired at the reload limit). A person fires about 12-18 shots
   // a minute; these give about 11 (easy), 17 (normal) and 24 (hard). Measured with lane 3's tools/ailevels.mjs.
-  // fireMul: extra wait after a reload, as a multiple of that reload (survives reload tuning). With the 3 s stone
+  // fireMul: extra wait after a reload, as a multiple of that reload (survives reload tuning). With the 2 s stone (3 s before 2026-11-29)
   // reload: about 6 (easy), 9 (normal) and 13 (hard) shots a minute.
   easy:   { aimErr: 0.13,  think: 1.2, special: 0.12, defend: 0.25, offense: 0.35, fireMul: 2.3,  bonus: 0.15, invest: 0.25 },
   normal: { aimErr: 0.075, think: 0.8, special: 0.3,  defend: 0.6,  offense: 0.6,  fireMul: 1.2,  bonus: 0.45, invest: 0.6 },
