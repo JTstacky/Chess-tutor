@@ -23,6 +23,7 @@ import { liveFilteredSprite } from './live-filter-cache.js';
 import { portraitHud } from './portrait-hud.js';
 import { drawDebris } from './particle-draw.js';
 import {createFortImpactQueue,trimDecorativeChips} from './fort-impact-queue.js';
+import { shotFeel, shakeOffset, calloutText, drawShatter } from './shot-feel.js';
 import { HUD_H, SKY_MIN, PHONE_H, PHONE_BTN, PHONE_GAP, BTN_KEYS, BH, computeLayout, worldToScreen, screenToWorld, buttons, buttonAt, keyFor, PAUSE, PICK, pickHit, pickStack, pickPoint, pickToScreen } from './layout.js';
 export { HUD_H, SKY_MIN, PHONE_H, PHONE_BTN, PHONE_GAP, BTN_KEYS, computeLayout, worldToScreen, screenToWorld, buttons, buttonAt, keyFor, PAUSE, PICK, pickHit, pickPoint, pickToScreen };
 
@@ -483,27 +484,34 @@ function drawFort(g, s, p, ui, now, wrecks) {
   // middle of the fork, so the physics is untouched.
   const aim = ui.aimOf?.[p], kick = Math.max(0, (ui.kick?.[p] || 0)), d = S.dir(p);
   const SL = { h: 118 * slK, drop: 99 * slK, back: { x: -25 * slK, y: 0 }, front: { x: 25 * slK, y: 0 } };      // frame size and where the bands tie on, from the fork middle
-  const tipB = { x: c.x + d * SL.back.x, y: c.y + SL.back.y }, tipF = { x: c.x + d * SL.front.x, y: c.y + SL.front.y };
+  // 2026-12-02: on release the frame jolts forward for a moment (q < 0.25 of the kick), then settles
+  const kq = 1 - kick, jx = kick > 0 && kq < 0.25 ? d * Math.sin(kq / 0.25 * Math.PI) * 5 * slK : 0;
+  const tipB = { x: c.x + jx + d * SL.back.x, y: c.y + SL.back.y }, tipF = { x: c.x + jx + d * SL.front.x, y: c.y + SL.front.y };
   let pouch, ang = 0;
+  const tense = aim ? Math.min(1, aim.power) : 0;
   if (aim) {
     const v = S.launch(p, aim.dx, aim.dy, aim.power), n = v ? Math.hypot(v.vx, v.vy) || 1 : 1, ux = v ? v.vx / n : d, uy = v ? v.vy / n : 0.4, pull = 22 + aim.power * 62;
-    pouch = { x: c.x - ux * pull, y: c.y - uy * pull }; ang = Math.atan2(-uy, ux);
+    const shiver = tense > 0.75 ? (tense - 0.75) * 7 * Math.sin(now * 57 + p * 2) : 0;      // 2026-12-02: a near-full pull trembles across the bands
+    pouch = { x: c.x - ux * pull - uy * shiver, y: c.y - uy * pull + ux * shiver }; ang = Math.atan2(-uy, ux);
     SLING_DIR[p] = { ux, uy };
   } else if (kick > 0) {
     const u = SLING_DIR[p] || { ux: d, uy: 0.4 }, q = 1 - kick, swing = Math.cos(q * 16) * kick * 34 * (q < 0.12 ? -1 : 1);   // forward snap, then a dying wobble
     pouch = { x: c.x + u.ux * (q < 0.12 ? 30 * (q / 0.12) : swing), y: c.y + u.uy * (q < 0.12 ? 30 * (q / 0.12) : swing) - 6 * q }; ang = Math.atan2(-u.uy, u.ux);
   } else pouch = { x: c.x + d * 1, y: c.y - 14 + Math.sin(now * 2 + p) * 1.2 };
-  const band = (tip) => { g.lineCap = 'round'; g.strokeStyle = INK; g.lineWidth = 6.5; g.beginPath(); g.moveTo(tip.x, -tip.y); g.lineTo(pouch.x, -pouch.y); g.stroke(); g.strokeStyle = aim ? '#e9b06a' : '#d59a55'; g.lineWidth = 3.5; g.beginPath(); g.moveTo(tip.x, -tip.y); g.lineTo(pouch.x, -pouch.y); g.stroke(); };
+  // 2026-12-02: the bands thin and warm toward gold as they stretch, the power bar's gold at a full pull
+  const bandCol = !aim ? '#d59a55' : tense > 0.92 ? '#ffd23f' : `rgb(233,${Math.round(176 - 60 * tense)},${Math.round(106 - 50 * tense)})`;
+  const band = (tip) => { g.lineCap = 'round'; g.strokeStyle = INK; g.lineWidth = 6.5 - 1.6 * tense; g.beginPath(); g.moveTo(tip.x, -tip.y); g.lineTo(pouch.x, -pouch.y); g.stroke(); g.strokeStyle = bandCol; g.lineWidth = 3.5 - 1.1 * tense; g.beginPath(); g.moveTo(tip.x, -tip.y); g.lineTo(pouch.x, -pouch.y); g.stroke(); };
   const hasSling = !!spr('sling_0');
   const defeated = !ui.menu && !ui.pick && s.ko?.loser === p && (s.phase === 'roundOver' || s.phase === 'over');
   if (defeated) wrecks.push(() => drawBrokenSling(g, c, SL, p, s.time - s.ko.at));
   else if (hasSling) {
     band(tipB);                                                          // the far band goes behind the frame
-    sprite(g, 'sling_0', c.x, c.y - SL.drop, SL.h, { flip });
+    sprite(g, 'sling_0', c.x + jx, c.y - SL.drop, SL.h, { flip });
     const loaded = aim || (pl.reload <= 0 && kick <= 0);
     if (loaded) { sprite(g, shotKey(pl.ammo), pouch.x + Math.cos(ang) * 3 * d * 0, pouch.y - 10, 20, { anchorY: 1 }); }
     sprite(g, 'sling_1', pouch.x, pouch.y - 9, 18, { flip, rot: flip ? -ang + Math.PI : ang });
     band(tipF);                                                          // the near band in front of everything
+    if (kick > 0 && kq < 0.4) { const u = SLING_DIR[p] || { ux: d, uy: 0.4 }; sprite(g, 'fx_3', c.x + u.ux * (30 + 50 * kq), c.y + u.uy * (30 + 50 * kq) - 18, 34 + 30 * kq, { flip: u.ux < 0, alpha: 0.85 * (1 - kq / 0.4) }); }   // 2026-12-02: a puff of air off the snap
   } else sprite(g, 'catapult_0', c.x, c.y - 14, 62, { flip });
   // flag in the side colour
   const fx = S.mx(p, S.FORT.back - 6), fy = S.FORT.h + 46 - drop;
@@ -854,9 +862,26 @@ export function postStep(s) {
   for (const [id, was] of SNAP.u) {
     if (!SNAP.roll.includes(1 - was[2])) continue;
     const u = s.units.find((q) => q.id === id), n = was[0] - Math.max(0, u ? u.hp : 0);
-    if (n >= 3 && s.projectiles.some((q) => q.rolling != null && q.owner !== was[2] && Math.abs(q.x - was[1]) < 60)) VFX.push({ type: 'dmg', x: was[1], y: was[3] + 22, n: Math.round(n), p: 1 - was[2], dur: 1.05 });
+    if (n >= 3 && s.projectiles.some((q) => q.rolling != null && q.owner !== was[2] && Math.abs(q.x - was[1]) < 60)) addDmg(was[1], was[3] + 22, n, 1 - was[2]);
   }
 }
+/** 2026-12-02: a number for damage near one that just popped (scatter shards, a rolling run) adds to it and pops again. */
+function addDmg(x, y, n, p) {
+  const t = performance.now(), near = VFX.find((f) => f.type === 'dmg' && f.p === p && t - f.born < 450 && Math.abs(f.x - x) < 120);
+  if (near) { near.n += Math.round(n); near.born = t; near.bump = true; return near; }
+  const f = { type: 'dmg', x, y, n: Math.round(n), p, dur: 1.05, born: t }; VFX.push(f); return f;
+}
+/** 2026-12-02: callouts for notable shots. A shot's troop kills and wrecked buildings arrive as their own events in the
+ *  same step, so the callout waits a moment (CALL_WAIT ms) before it decides what to say. */
+const CALL_WAIT = 130, CALL_AT = [0, 0];
+function noteCall(p, x, y, n, king) {
+  const t = performance.now(), open = VFX.find((f) => f.type === 'callout' && f.p === p && f.t0 == null && t - f.born < 250);
+  if (open) { open.n += n; open.king ||= king; open.x = (open.x + x) / 2; return; }
+  if (t - CALL_AT[p] < 700) return;                    // one at a time per player
+  CALL_AT[p] = t;
+  VFX.push({ type: 'callout', p, x, y, n, king, kills: 0, wreck: false, born: t, dur: 0.95 });
+}
+function callFor(p, x) { const t = performance.now(); return VFX.find((f) => f.type === 'callout' && f.p === p && f.t0 == null && t - f.born < 260 && Math.abs(f.x - x) < 170); }
 export const debugVfx = () => VFX;                    // test hook (tools/art_collapse_shots.mjs)
 // ---- one-off effects set off by rule events: main.js hands every event to noteEvent ----
 const VFX = [];                                       // { type, x, y, p, dur, t0 } in wall-clock seconds, t0 set at first draw
@@ -877,7 +902,18 @@ export function noteEvent(e, s) {
   }
   else if (e.type === 'impact' || e.type === 'shield-hit') {                     // a fling shot lands: what it took off, as a number that pops and floats up
     const n = shotDamage(s, e.type === 'impact' ? 1 - e.p : e.p, e.x);
-    if (n >= 1) VFX.push({ type: 'dmg', x: e.x, y: Math.max(26, (e.y ?? 0) + 26), n: Math.round(n), p: e.type === 'impact' ? e.p : 1 - e.p, dur: 1.05 });
+    if (n >= 1) addDmg(e.x, Math.max(26, (e.y ?? 0) + 26), n, e.type === 'impact' ? e.p : 1 - e.p);
+    if (e.type === 'impact') {                                                    // 2026-12-02: how hard it felt, a flash on a direct chief hit, a callout
+      const king = e.on === 'king' && n >= 1;
+      if (king && VFX.reduce((k, v) => k + (v.type === 'chiefhit'), 0) < 3) VFX.push({ type: 'chiefhit', x: e.x, y: e.y ?? 60, p: e.p, dur: 0.34 });
+      if (n >= 1) noteCall(e.p, e.x, Math.max(150, (e.y ?? 0) + 120), n, king);
+      trimDecorativeChips(VFX,70,FORT_IMPACTS.remove);
+      return shotFeel(n, e.on, e.ammo);
+    }
+  }
+  else if (e.type === 'destroyed' && e.kind !== 'shield' && S.GEOM[e.kind]) {   // 2026-12-02: the building's own picture flies apart
+    const c = callFor(1 - e.p, e.x); if (c && e.kind !== 'mine') c.wreck = true;      // a mine has its own "Mine smashed!" toast
+    if (VFX.reduce((k, v) => k + (v.type === 'shatter'), 0) < 6) VFX.push({ type: 'shatter', kind: e.kind, x: e.x, p: e.p, race: s.players[e.p].race, dur: 1.1 });
   }
   else if (e.type === 'fort-guarded') VFX.push({ type: 'guard', x: e.x, y: e.y ?? 90, p: e.p, dur: 0.5 });
   else if (e.type === 'fort-down') VFX.push({ type: 'collapse', p: e.p, x: e.x, dur: 1.9 });
@@ -885,7 +921,8 @@ export function noteEvent(e, s) {
   else if (e.type === 'chief-up') VFX.push({ type: 'rise', p: e.p, dur: 0.8 });
   else if (e.type === 'power') VFX.push({ type: 'power', p: e.p, level: e.level, dur: 0.9 });
   else if (e.type === 'ult' && e.shape === 'summon') VFX.push({ type: 'summon', p: e.p, x: S.gateX(e.p) + S.dir(e.p) * 185, race: s.players[e.p].race, dur: 2.4 });
-  else if (e.type === 'bounty' && UNIT[e.kind] && e.y != null && VFX.reduce((n, v) => n + (v.type === 'death'), 0) < 24) VFX.push({ type: 'death', pose: takeDeathPose(e), kind: e.kind, x: e.x, y: e.y, p: 1 - e.p, dur: UNIT[e.kind].air ? 1 : 0.75 });
+  if (e.type === 'bounty') { const c = callFor(e.p, e.x); if (c) c.kills++; }     // 2026-12-02: troops a callout's shot beat
+  if (e.type === 'bounty' && UNIT[e.kind] && e.y != null && VFX.reduce((n, v) => n + (v.type === 'death'), 0) < 24) VFX.push({ type: 'death', pose: takeDeathPose(e), kind: e.kind, x: e.x, y: e.y, p: 1 - e.p, dur: UNIT[e.kind].air ? 1 : 0.75 });
   else if (e.type === 'round-start') { beginPoseFrame(); HITS.clear(); HELD.clear(); FORT_IMPACTS.clear(); VFX.length = 0; DOWN_AT[0] = DOWN_AT[1] = null; }
   trimDecorativeChips(VFX,70,FORT_IMPACTS.remove);
 }
@@ -897,14 +934,37 @@ function drawDeath(g,f,a,q) {
 }
 function drawVfx(g, s, now) {
   for (const f of VFX) {
+    if (f.type === 'callout' && f.t0 == null) {        // 2026-12-02: waits for the shot's kills and wrecks, then says the best one (or nothing)
+      if (performance.now() - f.born < CALL_WAIT) continue;
+      f.text = calloutText(f); if (!f.text) f.dur = 0;
+    }
     if (f.t0 == null) { f.t0 = now; if (f.type === 'collapse') DOWN_AT[f.p] = now; }
+    if (f.bump) { f.bump = false; f.popAt = now; f.dur = Math.max(f.dur, now - f.t0 + 0.85); }      // a merged number pops again and lives on
     const a = now - f.t0, q = Math.max(0, Math.min(1, a / f.dur));
     if (f.type === 'death') { drawDeath(g, f, a, q); continue; }
     if (f.type === 'dmg') {                           // a fling shot's damage: pops, floats up and fades; bigger hits are bigger and hotter
-      const pop = q < 0.12 ? 0.5 + q / 0.12 * 0.8 : q < 0.22 ? 1.3 - (q - 0.12) * 3 : 1, px = (f.n >= 60 ? 30 : f.n >= 25 ? 25 : 20) * pop;
+      const pq = Math.min(1, (now - (f.popAt ?? f.t0)) / 1.05);
+      const pop = pq < 0.12 ? 0.5 + pq / 0.12 * 0.8 : pq < 0.22 ? 1.3 - (pq - 0.12) * 3 : 1, px = (f.n >= 60 ? 30 : f.n >= 25 ? 25 : 20) * pop;
       g.globalAlpha = q < 0.7 ? 1 : (1 - q) / 0.3;
       text(g, `-${f.n}`, f.x, f.y + 46 * (1 - (1 - q) * (1 - q)), px, f.n >= 60 ? '#ff7a3c' : f.n >= 25 ? '#ffd23c' : '#ffffff');
       g.globalAlpha = 1; continue;
+    }
+    if (f.type === 'chiefhit') {                      // 2026-12-02: a fling shot straight onto the chief: a star flash and a ring
+      const st = spr('proj_f_5'), fl = spr('fx_0'), r = 18 + 62 * q;
+      g.globalAlpha = (1 - q) * 0.9; g.lineWidth = 7 * (1 - q) + 1; g.strokeStyle = '#fff6c4'; g.beginPath(); g.arc(f.x, -f.y, r, 0, 7); g.stroke(); g.globalAlpha = 1;
+      if (st) stamp(g, st, f.x, f.y, 96 * (0.55 + 0.7 * q), 96 * (0.55 + 0.7 * q) * st.height / st.width, { rot: (f.p ? -1 : 1) * q * 0.5, alpha: 1 - q * q });
+      if (fl && q < 0.6) stamp(g, fl, f.x, f.y, 64 * (0.6 + q), 64 * (0.6 + q) * fl.height / fl.width, { alpha: 1 - q / 0.6 });
+      continue;
+    }
+    if (f.type === 'callout') continue;               // drawn last, over every effect (drawCallouts)
+    if (f.type === 'shatter') {                       // 2026-12-02: a destroyed building's own picture breaks apart
+      const key = buildKey(f.race, f.kind), im = spr(key);
+      if (im) {
+        const gap = S.slotCount(s, f.p) > 1 ? Math.abs(S.slotX(s, f.p, 1) - S.slotX(s, f.p, 0)) : 100;
+        const h = Math.min(S.GEOM[f.kind].h + 10, Math.min(100, gap + 16) * im.height / im.width);      // as drawBuildings sizes it
+        drawShatter(g, filteredSprite(im, 'none', Math.max(32, Math.ceil(h * DRAW_LAY.s * DRAW_LAY.dpr / 16) * 16)), f.x, h, f.p === 1, -S.dir(f.p), q, f.x | 0);
+      }
+      continue;
     }
     if (f.type === 'chips') {                         // the castle really hurt: a puff of dust bursts from its wall and bits of it fly back toward the attacker
       const away = -S.dir(f.p);
@@ -986,9 +1046,24 @@ function drawVfx(g, s, now) {
     }
   }
   for(const f of VFX)if(f.type==='beam')drawUltimateStrike(g,f,now-f.t0,{spr,stamp,sprite,ceiling:(DRAW_LAY.gy-68)/DRAW_LAY.s});
+  drawCallouts(g, now);
 
 }
 
+/** 2026-12-02: "Bullseye!", "Triple!"...: pops well above the hit, drifts up, gone in under a second. At least ~26 css px on a phone. */
+function drawCallouts(g, now) {
+  for (const f of VFX) {
+    if (f.type !== 'callout' || !f.text || f.t0 == null) continue;
+    const q = Math.max(0, Math.min(1, (now - f.t0) / f.dur));
+    const pop = q < 0.14 ? 0.4 + q / 0.14 * 0.85 : q < 0.26 ? 1.25 - (q - 0.14) * 2.1 : 1;
+    const top = DRAW_LAY.gy / DRAW_LAY.s - 120, x = Math.max(130, Math.min(W - 130, f.x)), y = Math.min(top, f.y + 26 * q);
+    g.save(); g.globalAlpha = q < 0.75 ? 1 : (1 - q) / 0.25; g.translate(x, -y); g.rotate((f.p ? 1 : -1) * 0.07);
+    const px = Math.max(40, 26 / DRAW_LAY.s) * pop, star = spr('fx_0');
+    if (star && f.king) for (const sd of [-1, 1]) stamp(g, star, sd * (f.text.length * px * 0.3 + 16), 0, px * 0.9, px * 0.9 * star.height / star.width, { rot: sd * now * 3 });
+    text(g, f.text, 0, 0, px, f.king ? '#ffd23f' : '#fff1a8');
+    g.restore();
+  }
+}
 function drawFx(g, s, now) {
   for (const f of s.fires) {
     const n = Math.max(2, Math.round(f.r / 28)), a = Math.min(1, f.t / 0.8);
@@ -1447,9 +1522,9 @@ export function draw(g, lay, s, ui, now) {
   for (const v of VFX) if (v.type === 'collapse' && v.t0 == null) { v.t0 = now; DOWN_AT[v.p] = now; }      // before the castle is drawn, or it shows one frame as finished rubble
   drawBackdrop(g, lay);
   ui.topY = (lay.gy - (lay.safe?.t || 0) - 8) / lay.s;
-  const shake = ui.shake > 0 ? ui.shake * 7 : 0;
+  const [shX, shY] = shakeOffset(ui.shake, performance.now() / 1000);      // 2026-12-02: wall clock, so it still shudders through a hit-stop
   const cam = camera(lay, ui);
-  const worldT = () => g.setTransform(lay.dpr * lay.s * cam.z, 0, 0, lay.dpr * lay.s * cam.z, lay.dpr * (cam.ox + (shake ? Math.sin(now * 90) * shake : 0)), lay.dpr * (cam.oy + (shake ? Math.cos(now * 70) * shake : 0)));
+  const worldT = () => g.setTransform(lay.dpr * lay.s * cam.z, 0, 0, lay.dpr * lay.s * cam.z, lay.dpr * (cam.ox + shX), lay.dpr * (cam.oy + shY));
   const flatT = () => g.setTransform(lay.dpr * lay.s, 0, 0, lay.dpr * lay.s, lay.dpr * lay.ox, lay.dpr * lay.gy);
   worldT();
   PAUSE.r = Math.max(26, 22 / lay.s); // at least a 44px touch target, including small phones

@@ -78,7 +78,7 @@ export function unlockAudio() {
 }
 
 /** Play a sound. x: where it happens in the world (0..1280), so it is heard on that side; leave out for the middle. */
-export function sound(kind, x) {
+export function sound(kind, x, { rate = 1, gain = 1 } = {}) {   // rate/gain: optional pitch and level (2026-12-02, sling ratchet)
   kind = ALIAS[kind] || kind;
   const fam = kind.includes('_') ? kind.slice(0, kind.indexOf('_')) : kind;      // strike_<race>, shot_<type>, ult_<race>, and the race voices send_/die_/chiefDown_<race>
   let takes = TAKES[kind];
@@ -95,9 +95,9 @@ export function sound(kind, x) {
     if (takes.length > 1 && n === lastTake[kind]) n = (n + 1) % takes.length;
     lastTake[kind] = n;
     const take = takes[n], src = actx.createBufferSource(); src.buffer = take.buf;
-    const v = VARY[kind] ?? VARY[fam] ?? 0.04; src.playbackRate.value = 1 + (Math.random() * 2 - 1) * v;
+    const v = VARY[kind] ?? VARY[fam] ?? 0.04; src.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * v);
     // this play's own little bus: placed left to right, with its share sent to the room
-    const g = actx.createGain(); g.gain.value = take.gain * (1 - Math.random() * 0.12); let node = g;
+    const g = actx.createGain(); g.gain.value = gain * take.gain * (1 - Math.random() * 0.12); let node = g;
     if (actx.createStereoPanner && x != null && isFinite(x)) { const p = actx.createStereoPanner(); p.pan.value = Math.max(-0.6, Math.min(0.6, ((x / WORLD_W) * 2 - 1) * 0.7)); g.connect(p); node = p; }
     node.connect(out);
     const send = actx.createGain(); send.gain.value = WET[kind] ?? WET[fam] ?? 0.1; node.connect(send).connect(wet);

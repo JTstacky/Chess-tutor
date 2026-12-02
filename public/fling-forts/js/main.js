@@ -196,10 +196,14 @@ resize();
 
 function handleEvents() {
   for (const e of S.takeEvents(game.s)) {
-    noteEvent(e, game.s);                      // one-off effects in the view
+    const feel = noteEvent(e, game.s);         // one-off effects in the view; for a fling shot's impact, how hard it hit
     switch (e.type) {
       case 'fire': sound('fire', e.x ?? S.fortSpan(e.p ?? 0)[0]); break;
-      case 'impact': sound(e.ammo === 'boulder' ? 'boom' : 'impact', e.x); if (e.hit) ui.shake = Math.min(1, ui.shake + 0.2); break;
+      case 'impact': sound(e.ammo === 'boulder' ? 'boom' : 'impact', e.x);
+        // 2026-12-02: shake and hit-stop follow the damage the shot did (view.js shotFeel); a direct hit on the chief stops hardest
+        if (feel) { ui.shake = Math.min(1, ui.shake + feel.shake); if (feel.stop) ui.hitstop = Math.max(ui.hitstop || 0, feel.stop); }
+        else if (e.hit) ui.shake = Math.min(1, ui.shake + 0.2);
+        break;
       case 'block-broken': case 'crush': sound('block', e.x); ui.shake = Math.min(1, ui.shake + 0.35); ui.hitstop = Math.max(ui.hitstop || 0, 0.06); break;
       case 'king-hit': if (e.dmg > 3) { sound('king', e.x); ui.shake = Math.min(1, ui.shake + 0.3); } break;
       case 'shield-hit': sound('shield', e.x); break;
@@ -214,7 +218,8 @@ function handleEvents() {
       case 'king-strike': if (!sound((e.air ? 'strike_air_' : 'strike_') + game.s.players[e.p].race, e.x)) sound('impact', e.x); ui.shake = Math.min(1, ui.shake + 0.1); break;   // air: the chief's anti-air weapon sound (art lane, sfx.js aliases)
       case 'build': sound('build', e.x); break;
       case 'send': if (!sound('send_' + game.s.players[e.p].race, e.x)) sound('send', e.x); break;
-      case 'boom': case 'destroyed': sound('boom', e.x); break;
+      case 'boom': sound('boom', e.x); break;
+      case 'destroyed': sound('boom', e.x); if (e.kind !== 'shield') ui.shake = Math.min(1, ui.shake + 0.25); break;   // 2026-12-02: a building coming down is felt
       case 'loot': sound('coin', e.x); sound('bonus', e.x); ui.toast[e.p] = { text: `Mine smashed! +${e.gold} gold`, until: game.clock + 1.8 }; break;
       case 'bonus': sound('bonus'); ui.toast[e.p] = { text: S.BONUS[e.kind].name + '!', until: game.clock + 1.8 }; break;
       case 'sudden': sound('sudden'); break;
@@ -242,14 +247,15 @@ function advance(dt) {
   S.step(game.s, dt);
   handleEvents();
   postStep(game.s);
-  ui.kick = ui.kick.map((k) => Math.max(0, k - dt * 4));
-  ui.shake = Math.max(0, ui.shake - dt * 2.5);
+  fade(dt);
 }
+const fade = (dt) => { ui.kick = ui.kick.map((k) => Math.max(0, k - dt * 4)); ui.shake = Math.max(0, ui.shake - dt * 2.5); };
 let last = performance.now(), acc = 0;
 function frame(t) {
   if (renderBudget.sample(t - last, game.state === 'play' && !document.hidden)) resize();
   // game feel: a few frames of hit-stop when a block breaks, slow motion on the winning hit (both players alike)
   let real = Math.min(0.25, (t - last) / 1000); last = t;
+  if (game.online) fade(real);                 // 2026-12-02: online never reaches advance's fade, so kick and shake never settled
   if (ui.hitstop > 0) { ui.hitstop -= real; real = 0; } else if (ui.slowmo > 0) { ui.slowmo -= real; real *= KO.rate; }
   if (game.state === 'play' && game.s && !game.online) real *= S.rulesOf(game.s).speed;   // Turbo and Frenzy: the whole match runs faster
   acc += real;

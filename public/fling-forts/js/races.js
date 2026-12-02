@@ -42,7 +42,8 @@ export const RACE_DATA = {
   aliens: {
     name: 'Zyx Swarm', theme: 'Aliens', chief: 'the Overmind, a big brain in a glass jar on spider legs',
     tag: 'Goo that splits, rays that zap, and a saucer overhead.',
-    traits: { plus: ['slots', 'troopCost'], minus: ['sturdy', 'chiefHp'] },   // two strengths, two weaknesses (js/traits.js); traitSize: {} tunes them
+    // 2026-12-02: flimsy 25 -> 14%, frail chief 25 -> 18% (faster reloads + earlier sudden death left Hard aliens at 33% wins; now ~49%)
+    traits: { plus: ['slots', 'troopCost'], minus: ['sturdy', 'chiefHp'] }, traitSize: { sturdy: 0.14, chiefHp: 0.18 },   // two strengths, two weaknesses (js/traits.js); traitSize: {} tunes them
     lean: 'tower',   // the building this race leans to (tuning.js LEAN): shown on the race card and in the guidebook
     fort: { look: 'a cluster of glowing green egg pods and purple crystal around a landed saucer hull', skin: { L: 'slime pod', S: 'purple crystal', I: 'saucer hull plate' },
       layout: [[0, 0, 'S'], [0, 1, 'L'], [0, 2, 'L'], [1, 2, 'L'], [1, 3, 'L'], [2, 2, 'L'], [2, 3, 'L'], [3, 0, 'I'], [3, 1, 'L'], [3, 2, 'L']] },
@@ -79,7 +80,8 @@ export const RACE_DATA = {
   monsters: {
     name: 'Grimgrowl Pack', theme: 'Monsters', chief: 'the Monster Under the Bed, a huge furry purple beast with tiny horns',
     tag: 'Big, hungry, hard to put down.',
-    traits: { plus: ['troopHp', 'regen'], minus: ['reload', 'ammo'] }, traitSize: { troopHp: 0.15, regen: 1, reload: 0.12, ammo: 0.22 },   // two strengths, two weaknesses (js/traits.js); traitSize: {} tunes them
+    // 2026-12-02: slow reload 12 -> 7% (after the faster reloads Hard monsters fell to 35%; now ~48%)
+    traits: { plus: ['troopHp', 'regen'], minus: ['reload', 'ammo'] }, traitSize: { troopHp: 0.15, regen: 1, reload: 0.07, ammo: 0.22 },   // two strengths, two weaknesses (js/traits.js); traitSize: {} tunes them
     lean: 'wall',   // the building this race leans to (tuning.js LEAN): shown on the race card and in the guidebook
     fort: { look: 'a rocky cave lair with a giant skull over the door, claw marks and bones', skin: { L: 'bone and hide', S: 'cave rock', I: 'iron cage bars' },
       layout: [[0, 0, 'S'], [0, 1, 'S'], [0, 2, 'S'], [0, 3, 'L'], [1, 2, 'S'], [2, 2, 'L'], [3, 0, 'S'], [3, 1, 'S'], [3, 2, 'L']] },
@@ -116,7 +118,8 @@ export const RACE_DATA = {
   undead: {
     name: 'Bonewake', theme: 'Undead', chief: 'the Lich Queen, a skeleton in a tattered purple robe and tall crown',
     tag: 'What falls gets up again, on their side.',
-    traits: { plus: ['raise', 'troopCost'], minus: ['castle', 'troopHp'] }, traitSize: { troopCost: 0.36 },   // two strengths, two weaknesses (js/traits.js); traitSize: {} tunes them
+    // 2026-12-02: cheap troops 36 -> 39% (Hard undead 46%, now ~50%)
+    traits: { plus: ['raise', 'troopCost'], minus: ['castle', 'troopHp'] }, traitSize: { troopCost: 0.39 },   // two strengths, two weaknesses (js/traits.js); traitSize: {} tunes them
     lean: 'wall',   // the building this race leans to (tuning.js LEAN): shown on the race card and in the guidebook
     fort: { look: 'a crooked graveyard crypt of tombstones and stacked bones with a rusty gate and green candle light', skin: { L: 'stacked bones', S: 'tombstone', I: 'iron coffin' },
       layout: [[0, 0, 'S'], [0, 1, 'L'], [0, 2, 'L'], [1, 2, 'L'], [1, 3, 'L'], [2, 2, 'L'], [3, 0, 'S'], [3, 1, 'L'], [3, 2, 'L'], [3, 3, 'L']] },
@@ -134,7 +137,8 @@ export const RACE_DATA = {
   pirates: {
     name: 'Saltdogs', theme: 'Pirates', chief: 'Captain Barnacle, a peg-legged pirate with a huge hat and a parrot',
     tag: 'Fast, loud, and in it for the gold.',
-    traits: { plus: ['plunder', 'rolling'], minus: ['troopCost', 'castle'] }, traitSize: { troopCost: 0.18 },   // two strengths, two weaknesses (js/traits.js); traitSize: {} tunes them
+    // 2026-12-02: costly troops 18 -> 26% (faster rolling shots put Hard pirates at 63%; now ~53%)
+    traits: { plus: ['plunder', 'rolling'], minus: ['troopCost', 'castle'] }, traitSize: { troopCost: 0.26 },   // two strengths, two weaknesses (js/traits.js); traitSize: {} tunes them
     lean: 'mine',   // the building this race leans to (tuning.js LEAN): shown on the race card and in the guidebook
     fort: { look: 'a fort built from a beached pirate ship: plank hull, mast with crow\'s nest, barrels and a skull flag', skin: { L: 'ship planks', S: 'ballast stone', I: 'cannon iron' },
       layout: [[0, 0, 'S'], [0, 1, 'L'], [0, 2, 'L'], [0, 3, 'L'], [1, 2, 'L'], [2, 2, 'L'], [3, 0, 'L'], [3, 1, 'L'], [3, 2, 'L'], [3, 3, 'L']] },
@@ -152,7 +156,8 @@ export const RACE_DATA = {
   elementals: {
     name: 'Primal Court', theme: 'Elementals', chief: 'the Ember Sovereign, a calm figure of living flame in a stone crown',
     tag: 'Fire, frost, stone and storm.',
-    traits: { plus: ['burn', 'fling'], minus: ['troopHp', 'slots'] }, traitSize: { burn: 0.40, fling: 0.15, troopHp: 0.06 },   // two strengths, two weaknesses (js/traits.js); traitSize: {} tunes them
+    // 2026-12-02: stronger fling 15 -> 9% (faster reloads made it worth more: Hard elementals 66%, now ~50%)
+    traits: { plus: ['burn', 'fling'], minus: ['troopHp', 'slots'] }, traitSize: { burn: 0.40, fling: 0.09, troopHp: 0.06 },   // two strengths, two weaknesses (js/traits.js); traitSize: {} tunes them
     lean: 'tower',   // the building this race leans to (tuning.js LEAN): shown on the race card and in the guidebook
     fort: { look: 'floating rune-carved boulders and glowing crystal pillars around a fire altar', skin: { L: 'ice crystal', S: 'rune boulder', I: 'obsidian slab' },
       layout: [[0, 0, 'S'], [0, 1, 'L'], [0, 2, 'S'], [1, 2, 'S'], [2, 2, 'S'], [3, 0, 'I'], [3, 1, 'L'], [3, 2, 'L']] },
@@ -188,7 +193,8 @@ export const RACE_DATA = {
   steampunk: {
     name: 'Brass Guild', theme: 'Steampunk', chief: 'the Grand Inventor, a tiny lady in goggles driving a brass walking chair',
     tag: 'Gears, steam, and far too much pressure.',
-    traits: { plus: ['mines', 'troopCost'], minus: ['troopSpeed', 'sturdy'] }, traitSize: { troopCost: 0.27, mines: 0.18 },   // two strengths, two weaknesses (js/traits.js); traitSize: {} tunes them
+    // 2026-12-02: cheap troops 27 -> 29% (Hard steampunk 42%, now ~47%)
+    traits: { plus: ['mines', 'troopCost'], minus: ['troopSpeed', 'sturdy'] }, traitSize: { troopCost: 0.29, mines: 0.18 },   // two strengths, two weaknesses (js/traits.js); traitSize: {} tunes them
     lean: 'mine',   // the building this race leans to (tuning.js LEAN): shown on the race card and in the guidebook
     fort: { look: 'a brass and brick workshop with a smoking chimney, big gears, pipes and a clock face', skin: { L: 'copper pipework', S: 'red brick', I: 'brass boiler plate' },
       layout: [[0, 0, 'I'], [0, 1, 'S'], [0, 2, 'L'], [1, 2, 'I'], [2, 2, 'L'], [3, 0, 'S'], [3, 1, 'S'], [3, 2, 'S'], [3, 3, 'L']] },

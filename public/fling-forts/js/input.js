@@ -131,6 +131,10 @@ export function attachInput(canvas, game) {
     a.x = w.x; a.y = w.y;
     if (!a.moved && Math.hypot(a.x - a.sx, a.y - a.sy) > TAP_SLOP) a.moved = true;
     a.aim = a.moved ? aimFrom(a) : null;
+    // 2026-12-02: a ratchet click rising in pitch at each quarter of pull, so the stretch is heard
+    const step = a.aim ? Math.min(4, Math.floor(a.aim.power * 4 + 0.02)) : 0;
+    if (step > (a.step || 0)) game.sound('click', a.sx, { rate: 0.75 + step * 0.22, gain: 0.45 + step * 0.1 });
+    a.step = step;
   }
 
   function up(e) {

@@ -4,10 +4,10 @@
 
 // Pacing (owner, 2026-11-25: 5-10 minute matches that start slow and escalate; docs/PACING-PLAN.md).
 // A round opens in tier 1 and steps up at TIERS.at seconds; rounds 2 and 3 step up faster (laterRounds).
-// Sudden death starts SUDDEN_AT seconds into the round and lasts SUDDEN_TIME.
+// Sudden death starts SUDDEN_AT seconds into the round and lasts SUDDEN_TIME. Sudden death moved 240 -> 165 s (integrator, 2026-12-02, for the owner's "start slow, get more and more hectic" rule after the faster reloads shortened rounds: about 1 in 4 Hard rounds reach it, was 2 in 300).
 // owner 2026-11-25: every regular troop is open from the start; the build-up comes from slow gold instead
 export const TIERS = { at: [0, 60, 120], income: [2.5, 4, 6], cap: [150, 250, 400], laterRounds: 0.6 };
-export const SUDDEN_AT = 240, SUDDEN_TIME = 60, INTERMISSION = 6.5, ROUNDS_TO_WIN = 2, MAX_DRAWS = 2;   // 6.5: room for the knockout
+export const SUDDEN_AT = 165, SUDDEN_TIME = 60, INTERMISSION = 6.5, ROUNDS_TO_WIN = 2, MAX_DRAWS = 2;   // 6.5: room for the knockout
 // the end of a round (owner: dramatic): slow motion for KO.slow real seconds at KO.rate speed, the camera zooms KO.zoom
 // times onto the beaten chief and holds for KO.cam real seconds, then the end screen after KO.over seconds
 export const KO = { slow: 2.0, rate: 0.3, zoom: 2.3, cam: 3.4, over: 4.6 };
