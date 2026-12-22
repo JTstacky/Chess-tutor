@@ -1,0 +1,7 @@
+# The www redirect. Deployed once, by hand, on the day of the move.
+name = "tenggames-www"
+main = "src/www.js"
+compatibility_date = "2026-09-01"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "www.tenggames.com.au", custom_domain = true }]
