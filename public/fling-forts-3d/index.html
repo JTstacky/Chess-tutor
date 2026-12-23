@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="/tg-profile.js"></script>
+<script>
+// Put into the page by ship.mjs, before the page's own script. Real download progress: Unity guesses each file's
+// unpacked size and runs ahead, so this counts the bytes as they arrive. The page may set
+//   window.ff3d.onBytes = (sentSoFar, sentTotal) => ...   bytes as sent, all menu files together
+// It is never called for files the browser already keeps. window.ff3d.countsBytes says the counter is there.
+(sizes => {
+const fetchGameFile = window.fetch.bind(window);
+const wasmName = "h/code.3e618ac6620a.wasm";
+const wasmParts = [["h/code.3e618ac6620a.part1.wasm",25165824],["h/code.3e618ac6620a.part2.wasm",21211221]];
+window.fetch = (input, init) => {
+  const base = new URL("./", location.href);
+  const url = new URL(input.url ?? input, base);
+  if (url.href !== new URL(wasmName, base).href) return fetchGameFile(input, init);
+  const controller = new AbortController();
+  const signal = init?.signal ?? input.signal;
+  if (signal?.aborted) controller.abort(signal.reason);
+  else signal?.addEventListener("abort", () => controller.abort(signal.reason), { once: true });
+  let part = 0, reader, received = 0;
+  const stream = new ReadableStream({
+    async pull(output) {
+      while (part < wasmParts.length) {
+        const [path, length] = wasmParts[part];
+        if (!reader) {
+          const response = await fetchGameFile(new URL(path, base), { signal: controller.signal });
+          if (!response.ok || !response.body) throw new Error("Could not load " + path + " (" + response.status + ")");
+          reader = response.body.getReader();
+          received = 0;
+        }
+        const { done, value } = await reader.read();
+        if (!done) {
+          received += value.byteLength;
+          if (received > length) throw new Error("Unexpected size for " + path);
+          output.enqueue(value);
+          return;
+        }
+        reader.releaseLock();
+        reader = null;
+        if (received !== length) throw new Error("Incomplete download for " + path);
+        part++;
+      }
+      output.close();
+    },
+    cancel() { controller.abort(); },
+  });
+  const response = new Response(stream, { headers: {
+    "Content-Type": "application/wasm",
+    "Content-Length": String(wasmParts.reduce((total, [, length]) => total + length, 0)),
+  } });
+  Object.defineProperty(response, "url", { value: url.href });
+  return response;
+};
+
+  const real = window.fetch, seen = {}; let on = false;
+  const mark = () => { if (window.ff3d) window.ff3d.countsBytes = on; };
+  if (!window.TransformStream || !real) return;
+  on = true;
+  // The page makes window.ff3d itself; set the flag as soon as it does, which is before Unity's loader runs.
+  let kept = window.ff3d;
+  Object.defineProperty(window, 'ff3d', { configurable: true, enumerable: true, get: () => kept, set: v => { kept = v; mark(); } });
+  mark();
+  window.fetch = async (input, init) => {
+    const res = await real(input, init), url = String(input && input.url || input), key = Object.keys(sizes).find(k => url.endsWith(k)), size = sizes[key];
+    if (!size || !res.ok || !res.body) return res;
+    seen[key] = 0;
+    const body = res.body.pipeThrough(new TransformStream({ transform(chunk, out) {
+      seen[key] += chunk.byteLength; out.enqueue(chunk);
+      const phone = Object.keys(sizes).filter(k => /\.data$/.test(k) ? k === dataKey() : true);
+      let sent = 0, total = 0;
+      for (const k of phone) { total += sizes[k][1]; if (k in seen) sent += Math.min(1, seen[k] / sizes[k][0]) * sizes[k][1]; }
+      window.ff3d?.onBytes?.(sent, total);
+    } }));
+    const copy = new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
+    Object.defineProperty(copy, 'url', { value: res.url });
+    return copy;
+  };
+  // Only one of the phone and PC data files is fetched; count the one that is.
+  const datas = Object.keys(sizes).filter(k => /\.data$/.test(k));
+  const dataKey = () => datas.find(k => k in seen) || datas.find(k => k.includes(window.ff3d?.texture + '.')) || datas[0];
+})({"h/code.3e618ac6620a.wasm":[46377045,46377045],"h/dxt.e4898a6c8957.data":[15245472,15245472],"h/astc.e664fa33a82c.data":[16654736,16654736]});
+// Put into the page by ship.mjs. One queue for everything fetched after the menu is up (music, race packs), so the
+// files take turns on a slow line instead of fighting over it.
+//   window.ff3dLater.get(url, rank) -> Promise<ArrayBuffer>   lower rank goes first; asking again with a lower rank moves it up
+//   A third argument, note(bytesSoFar), is told how much has arrived. stuck() is true while the first in line keeps failing.
+//   window.ff3dLater.cancel(url)                              forget a file; one that is on its way is stopped
+// Nothing starts until window.ff3d.ready. A failed file is tried again after 1, 2, 4, then every 8 seconds and at once
+// when the connection returns; other files go on meanwhile. A missing file (404) fails for good.
+// Finished files are not held here: the caller keeps what it needs, and the browser's own cache keeps the rest.
+window.ff3dLater = (() => {
+  const jobs = new Map(); let busy = null, timer = 0;
+  const ready = () => window.ff3d && window.ff3d.ready;
+  const poll = ms => { clearTimeout(timer); timer = setTimeout(next, ms); };
+  function next() {
+    if (busy || !jobs.size) return;
+    if (!ready()) return poll(200);
+    const now = Date.now(), due = [...jobs.values()].filter(j => j.after <= now).sort((a, b) => a.rank - b.rank || a.n - b.n)[0];
+    if (!due) return poll(Math.max(50, Math.min(...[...jobs.values()].map(j => j.after)) - now));
+    busy = due; due.stop = new AbortController();
+    fetch(due.url, { signal: due.stop.signal }).then(r => {
+      if (r.ok) return due.note && r.body ? read(r.body.getReader(), due.note) : r.arrayBuffer();
+      throw Object.assign(new Error(due.url + ' ' + r.status), { gone: r.status === 404 || r.status === 410 });
+    }).then(b => { finish(due, () => due.yes(b)); }, e => {
+      if (e.gone) return finish(due, () => due.no(e));
+      due.after = Date.now() + Math.min(8, 2 ** due.tries++) * 1000;
+    }).finally(() => { busy = null; next(); });
+  }
+  async function read(from, note) {
+    const parts = []; let n = 0;
+    for (;;) { const { done, value } = await from.read(); if (done) break; parts.push(value); n += value.byteLength; note(n); }
+    const all = new Uint8Array(n); let at = 0; for (const p of parts) { all.set(p, at); at += p.byteLength; }
+    return all.buffer;
+  }
+  function finish(job, tell) { if (jobs.get(job.url) === job) { jobs.delete(job.url); tell(); } }
+  let n = 0;
+  window.addEventListener('online', () => { for (const j of jobs.values()) j.after = 0; next(); });
+  return {
+    stuck: () => [...jobs.values()].sort((a, b) => a.rank - b.rank || a.n - b.n)[0]?.tries > 1,
+    get(url, rank = 50, note = null) {
+      let j = jobs.get(url);
+      if (j) j.rank = Math.min(j.rank, rank);
+      else { j = { url, rank, note, n: n++, tries: 0, after: 0 }; j.done = new Promise((yes, no) => { j.yes = yes; j.no = no; }); jobs.set(url, j); }
+      next(); return j.done;
+    },
+    cancel(url) { const j = jobs.get(url); if (j) { jobs.delete(url); j.no(Object.assign(new Error('cancelled ' + url), { cancelled: true })); j.stop?.abort(); } },
+  };
+})();
+
+// Put into the page by ship.mjs after later.js. Hands race art to the game (Assets/View/RaceArt.cs).
+// RELEASE.packs = {"dxt":{"pirate":["h/pirate-dxt.<hash>.bundle", unpackedBytes, sentBytes]}, "astc":{...}}
+window.ff3dPacks = (() => {
+  const state = {};
+  const file = name => { const all = typeof RELEASE === 'undefined' ? null : RELEASE.packs; return all && (all[window.ff3d.texture] || all.dxt || {})[name]; };
+  const of = name => state[name] ??= { got: 0, bytes: null, tries: 0 };
+  const address = name => file(name)[0] + (of(name).tries ? '?again=' + of(name).tries : '');
+  function fetchIt(name, rank) {
+    const s = of(name), f = file(name); s.rank = rank; s.asked = true;
+    // After a spoilt copy, a new address goes past the browser's kept one.
+    ff3dLater.get(address(name), rank, n => { s.got = n; }).then(b => {
+      if (b.byteLength !== f[1]) return again(name);
+      s.got = f[1]; s.bytes = b;
+    }, e => { if (!e.cancelled) setTimeout(() => again(name), 8000); });
+  }
+  function again(name) { const s = of(name); s.bytes = null; s.got = 0; s.tries++; fetchIt(name, s.rank); }
+  return {
+    has: name => !!file(name),
+    want(name, rank) { const s = of(name); if (!s.asked || rank < s.rank && !s.bytes) fetchIt(name, rank); },
+    // Forget unfinished races other than these two; the shared "fight" file always stays.
+    only(a, b) { for (const n in state) { const s = state[n]; if (n !== a && n !== b && n !== 'fight' && s.asked && !s.bytes && s.got < file(n)[1]) { s.asked = false; s.got = 0; ff3dLater.cancel(address(n)); } } },
+    size: name => of(name).bytes ? of(name).bytes.byteLength : 0,
+    take(name) { const s = of(name), b = s.bytes; s.bytes = null; return b; },
+    again,
+    kb: (name, total) => { const f = file(name); return f ? Math.round(f[2] / 1000 * (total ? 1 : Math.min(1, of(name).got / f[1]))) : 0; },
+    stuck: () => navigator.onLine === false || ff3dLater.stuck(),
+  };
+})();
+
+// The game's music, put into the page by the packager after later.js. The game talks to it through
+// Assets/Plugins/WebGL/Music.jslib; nothing here can stop a match: a late, missing or broken track is just silence.
+//   ff3dMusic.menu(race)    menu theme; fetches the picked race's track next
+//   ff3dMusic.match(race)   that race's track from its start; fetches the endings and the sudden death sound
+//   ff3dMusic.sudden()      warning sound, then the music opens up and lifts a little. 1 if the warning sounds
+//   ff3dMusic.end(kind)     victory, defeat or draw. 1 if it sounds
+//   ff3dMusic.duck(dB, s)   music dips under a big hit · hush(on) paused · on(yes) the Music switch · state() for tests
+// Tracks are 60 s loops with PRE seconds of the loop's other end on each side (Tools/Music/encode.py), looped to the
+// sample by Web Audio. Files come only from RELEASE.music through ff3dLater. Written without ?. and ?? for old phones.
+window.ff3dMusic = (() => {
+  const PRE = .25, LOOP = 60;
+  const LEVEL = { menu: .28, match: .16, ending: .3, sudden: .3, lift: 1.33, paused: .4 };
+  const RANK = { menu: 10, race: 30, sting: 40 };
+  const STINGS = ['sudden', 'victory', 'defeat', 'draw'];
+  let ctx = null, bus = null, enabled = true, away = false;
+  let want = null, race = null, loop = null, loading = null, lifted = false;   // want: name of the loop that should sound
+  const bytes = {}, stings = {}, asked = {}, bad = {}, log = [];
+  const note = () => {};
+  const coarse = window.matchMedia && matchMedia('(pointer:coarse)').matches;
+  const mono = coarse && !(navigator.deviceMemory > 4);   // a decoded minute: 23 MB stereo, 11.5 mono. iPhones do not say
+
+  // ---- files
+  const probe = document.createElement('audio');
+  const plays = { webm: 'audio/webm; codecs="opus"', ogg: 'audio/ogg; codecs="opus"', m4a: 'audio/mp4; codecs="mp4a.40.2"', mp3: 'audio/mpeg' };
+  function file(name) {
+    const list = typeof RELEASE !== 'undefined' && RELEASE.music && RELEASE.music[name]; if (!list) return null;
+    for (const e of ['webm', 'ogg', 'm4a', 'mp3']) if (list[e] && !bad[e] && probe.canPlayType(plays[e])) return { url: list[e], ext: e };
+    return null;
+  }
+  function fetchTrack(name, rank) {
+    if (bytes[name]) return Promise.resolve(bytes[name]);
+    const f = file(name); if (!f || !window.ff3dLater) return Promise.reject(new Error('no file for ' + name));
+    asked[name] = f.url; note('fetch', f.url);
+    return window.ff3dLater.get(f.url, rank).then(b => { delete asked[name]; return (bytes[name] = { ext: f.ext, data: b }); },
+      e => { delete asked[name]; throw e; });
+  }
+  function forget(name) { if (asked[name]) window.ff3dLater.cancel(asked[name]); delete bytes[name]; }
+  function decode(name, rank) {
+    return fetchTrack(name, rank).then(f => {
+      delete bytes[name];   // decoding empties it; the browser's cache still has the file
+      return new Promise((yes, no) => { const p = ctx.decodeAudioData(f.data, yes, no); if (p && p.catch) p.catch(no); })
+        .catch(e => { note('cannot decode', name + '.' + f.ext); bad[f.ext] = true; return file(name) ? decode(name, rank) : Promise.reject(e || new Error('decode')); });
+    });
+  }
+  function fold(b) {
+    if (!mono || b.numberOfChannels < 2) return b;
+    const one = ctx.createBuffer(1, b.length, b.sampleRate), l = b.getChannelData(0), r = b.getChannelData(1), o = one.getChannelData(0);
+    for (let i = 0; i < o.length; i++) o[i] = (l[i] + r[i]) * .5;
+    return one;
+  }
+
+  // ---- sound path: track -> tone (low pass) -> lift -> dip -> hush -> out; endings go straight to out
+  function ramp(p, v, s) { const t = ctx.currentTime; p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); p.linearRampToValueAtTime(v, t + s); }
+  function build() {
+    const g = () => { const n = ctx.createGain(); return n; };
+    bus = { tone: ctx.createBiquadFilter(), lift: g(), dip: g(), hush: g(), out: g() };
+    bus.tone.type = 'lowpass'; bus.tone.frequency.value = 20000; bus.tone.Q.value = .5;
+    bus.tone.connect(bus.lift); bus.lift.connect(bus.dip); bus.dip.connect(bus.hush); bus.hush.connect(bus.out); bus.out.connect(ctx.destination);
+  }
+  function plain() {
+    lifted = false; if (!bus) return;
+    ramp(bus.lift.gain, 1, .1); ramp(bus.dip.gain, 1, .1); ramp(bus.hush.gain, 1, .1); ramp(bus.tone.frequency, 20000, .1);
+  }
+  function stop(s) {
+    if (!loop) return; const l = loop; loop = null; note('stop', l.name);
+    ramp(l.gain.gain, 0, s); l.src.stop(ctx.currentTime + s + .05); l.src.onended = () => { l.src.disconnect(); l.gain.disconnect(); };
+  }
+  function follow() {   // bring what sounds in line with what is wanted
+    if (loop && (loop.name !== want || !enabled)) stop(.6);
+    if (!want || !enabled || !ctx || loop || loading === want) return;
+    const name = want; loading = name;
+    decode(name, name === 'menu' ? RANK.menu : RANK.race).then(b => {
+      if (loading === name) loading = null;
+      if (want !== name || !enabled || loop) return;
+      const src = ctx.createBufferSource(), gain = ctx.createGain();
+      src.buffer = fold(b); src.loop = true; src.loopStart = PRE; src.loopEnd = PRE + LOOP;
+      gain.gain.value = 0; src.connect(gain); gain.connect(bus.tone); src.start(0, PRE);
+      ramp(gain.gain, name === 'menu' ? LEVEL.menu : LEVEL.match, .25);
+      loop = { name, src, gain }; note('play', name);
+    }).catch(e => { if (loading === name) loading = null; note('no track', name + ' ' + (e && e.message)); });
+  }
+  function readyStings() {
+    if (!ctx || !enabled) return;
+    for (const n of STINGS) if (!stings[n]) { stings[n] = 'wait'; decode(n, RANK.sting).then(b => { stings[n] = b; }, () => { delete stings[n]; }); }
+  }
+  function sting(name, level) {
+    const b = stings[name]; if (!enabled || away || !ctx || ctx.state !== 'running' || !b || b === 'wait') return 0;
+    const src = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = level;
+    src.buffer = b; src.connect(g); g.connect(bus.out); src.start(); src.onended = () => { src.disconnect(); g.disconnect(); playing.delete(src); };
+    playing.add(src); note('sting', name); return 1;
+  }
+  const playing = new Set(), hushStings = () => { for (const s of playing) try { s.stop(); } catch (e) {} };
+
+  // ---- phones: sound only after a touch, and none while the page is away
+  function wake() {
+    if (away || !enabled) return;
+    if (!ctx) {
+      const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+      try { ctx = new C(); } catch (e) { return; }
+      build(); note('sound on', ctx.sampleRate + ' ' + (mono ? 'mono' : 'stereo')); follow(); if (race && want === race) readyStings();
+    }
+    if (ctx.state !== 'running') { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); }
+  }
+  for (const e of ['pointerup', 'touchend', 'mousedown', 'keydown', 'click']) window.addEventListener(e, wake, { capture: true, passive: true });
+  function leave() { away = true; if (ctx) ctx.suspend(); note('away'); }
+  function back() { if (document.hidden) return; away = false; note('back'); if (ctx) wake(); }
+  document.addEventListener('visibilitychange', () => document.hidden ? leave() : back());
+  window.addEventListener('pagehide', leave); window.addEventListener('pageshow', back);
+  document.addEventListener('freeze', leave); document.addEventListener('resume', back);
+  if (coarse) { window.addEventListener('blur', leave); window.addEventListener('focus', back); window.addEventListener('pointerdown', () => { if (away) back(); }, { capture: true, passive: true }); }   // a call shown over the page
+
+  const fetchRace = () => { if (enabled && race && want === 'menu') fetchTrack(race, RANK.race).catch(() => {}); };
+  return {
+    menu(r) {
+      if (race !== r) { if (race) forget(race); race = r || null; }
+      want = 'menu'; hushStings(); plain(); follow();
+      // The menu theme is asked for before the first touch, so it is there when sound may start.
+      if (enabled && !ctx) fetchTrack('menu', RANK.menu).catch(() => {});
+      fetchRace();
+    },
+    match(r) {
+      if (race !== r) { if (race) forget(race); race = r || null; }
+      if (asked.menu) forget('menu'); delete bytes.menu;
+      if (loop && loop.name === race) stop(.2);   // a rematch starts the track again
+      want = race; hushStings(); plain(); follow(); readyStings();
+    },
+    sudden() {
+      if (lifted) return 0; lifted = true; const heard = sting('sudden', LEVEL.sudden);
+      if (bus) {
+        const t = ctx.currentTime, f = bus.tone.frequency, g = bus.lift.gain;
+        f.cancelScheduledValues(t); f.setValueAtTime(Math.min(f.value, 20000), t); f.exponentialRampToValueAtTime(450, t + .12); f.setValueAtTime(450, t + 1.1); f.exponentialRampToValueAtTime(20000, t + 5);
+        g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(.45, t + .12); g.setValueAtTime(.45, t + 1.1); g.linearRampToValueAtTime(LEVEL.lift, t + 5);
+      }
+      return heard;
+    },
+    end(kind) { want = null; if (ctx) stop(.35); return sting(kind, LEVEL.ending); },
+    duck(dB, s) {
+      if (!bus) return; const t = ctx.currentTime, p = bus.dip.gain;
+      p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); p.setTargetAtTime(Math.pow(10, -dB / 20), t, .025); p.setTargetAtTime(1, t + s, .22);
+    },
+    hush(yes) { if (bus) ramp(bus.hush.gain, yes ? LEVEL.paused : 1, .25); },
+    on(yes) {
+      yes = !!yes; if (yes === enabled) return; enabled = yes; note('music', yes);
+      if (!yes) { hushStings(); follow(); return; }
+      wake(); follow(); if (want && want !== 'menu') readyStings(); fetchRace();
+    },
+  };
+})();
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#152331">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="Fling Forts 3D: fling shots, smash forts and send troops down two lanes. The 3D edition of Fling Forts on Teng Games.">
+<title>Fling Forts 3D</title>
+<link rel="icon" href="art/icon-48.png" sizes="48x48">
+<link rel="apple-touch-icon" href="art/icon-180.png">
+<link rel="preload" href="h/loader.5bb9d82a908a.js" as="script">
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#152331;color:#fff1cc;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{display:grid;place-items:center}
+/* The game is portrait. Phones fill the screen; wider screens get a portrait column on the key art. */
+#stage{position:relative;width:min(100vw,68dvh);height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#backdrop{position:fixed;inset:0;background:#152331 url(art/cloth.webp);filter:brightness(.7)}
+canvas{position:relative;display:block;width:100%;height:100%;outline:0;background:#152331}
+#load{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;padding:calc(env(safe-area-inset-top) + 7vh) 24px calc(env(safe-area-inset-bottom) + 6vh);background:url(art/hills.webp) center calc(env(safe-area-inset-top) + 5vh)/max(100%,520px) auto no-repeat,#152331 url(art/cloth.webp)}
+#load h1{margin:0;font-size:clamp(34px,9vw,58px);line-height:1;letter-spacing:.02em;color:#ffe7a8;text-shadow:0 3px 0 #6b3d12,0 6px 18px #000a;font-weight:900}
+#load h1 small{display:block;font-size:.6em;letter-spacing:.2em;color:#ffd77a;margin-top:.2em}
+#foot{width:min(320px,86%);display:grid;gap:10px;justify-items:center}
+#bar{width:100%;height:16px;border-radius:9px;background:#0d1822cc;border:2px solid #be863b;overflow:hidden;box-shadow:0 2px 10px #0008}
+#fill{height:100%;width:0;background:linear-gradient(#ffd77a,#e09a2d);transition:width .2s}
+#status{font-size:15px;font-weight:600;text-shadow:0 1px 4px #000}
+#tip{font-size:13px;opacity:.85;min-height:2.6em;text-shadow:0 1px 4px #000}
+.links{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+.links a,#msg a{color:#bfe0ff;font-size:13px;text-decoration:underline;touch-action:manipulation}
+#msg{display:none;background:#0d1822ee;border:2px solid #be863b;border-radius:12px;padding:16px;max-width:340px;font-size:15px;line-height:1.4}
+#msg details{margin-top:8px;font-size:11px;opacity:.7;text-align:left;word-break:break-word}
+#rotate{display:none;position:fixed;inset:0;z-index:5;background:#152331f2;place-content:center;text-align:center;font-size:20px;font-weight:700;padding:24px}
+#rotate div{font-size:56px;margin-bottom:12px}
+@media (orientation:landscape) and (max-height:520px) and (pointer:coarse){#rotate{display:grid}}
+#go{display:none;padding:14px 40px;border-radius:14px;border:3px solid #6b3d12;background:linear-gradient(#ffd77a,#e09a2d);color:#3a2207;font:900 22px system-ui;box-shadow:0 4px 0 #6b3d12,0 8px 20px #000a;touch-action:manipulation}
+</style>
+</head>
+<body>
+<div id="backdrop"></div>
+<main id="stage">
+ <canvas id="field" tabindex="0" aria-label="Fling Forts 3D"></canvas>
+ <div id="load">
+  <h1>Fling Forts<small>3D</small></h1>
+  <div id="foot">
+   <div id="msg"></div>
+   <button id="go" type="button">Tap to play</button>
+   <div id="bar"><div id="fill"></div></div>
+   <div id="status">Getting the forts ready&hellip;</div>
+   <div id="tip"></div>
+   <div class="links"><a href="/">Teng Games</a><a href="./credits/">Credits</a><a href="/fling-forts/">Play classic Fling Forts</a></div>
+  </div>
+ </div>
+</main>
+<div id="rotate"><div>&#x1F4F1;</div>Turn your phone upright to play</div>
+<script>
+const RELEASE={"version":"twelve-public-3","files":{"data":{"astc":"h/astc.e664fa33a82c.data","dxt":"h/dxt.e4898a6c8957.data","default":"h/dxt.e4898a6c8957.data"},"loader":"h/loader.5bb9d82a908a.js","framework":"h/framework.4e9e261144ee.js","code":"h/code.3e618ac6620a.wasm"},"mb":{"dxt":15.8,"astc":17.5},"music":{"army":{"m4a":"h/music-army.8598fdb7870d.m4a","webm":"h/music-army.b213b5014273.webm"},"dwarf":{"m4a":"h/music-dwarf.3ce143dc9c04.m4a","webm":"h/music-dwarf.51917f5108aa.webm"},"menu":{"m4a":"h/music-army.8598fdb7870d.m4a","webm":"h/music-army.b213b5014273.webm"}},"packs":{"dxt":{"alien":["h/alien-dxt.4783c5c7134b.bundle",5396688,2626662],"army":["h/army-dxt.52507f744ba7.bundle",9647296,2223850],"dragon":["h/dragon-dxt.395b751d70bd.bundle",7241216,3402865],"dwarf":["h/dwarf-dxt.a4858d71fb23.bundle",6638000,1501495],"elemental":["h/elemental-dxt.9fa102197d0e.bundle",6498192,2160033],"elf":["h/elf-dxt.084ef94d3d4c.bundle",5109424,2180747],"fight":["h/fight-dxt.3ea18308a58f.bundle",6182320,2372967],"monster":["h/monster-dxt.09ddc519b890.bundle",6346720,2374914],"pirate":["h/pirate-dxt.8116db249922.bundle",5676784,3250124],"robot":["h/robot-dxt.aee61b89dc4d.bundle",3452608,550245],"steampunk":["h/steampunk-dxt.a876ef0c9817.bundle",7352400,4087066],"tusk":["h/tusk-dxt.50989c639eb3.bundle",5058912,2204227],"undead":["h/undead-dxt.bd1dd4123312.bundle",3417184,573280]},"astc":{"alien":["h/alien-astc.a63ab1d4454e.bundle",5185712,2959772],"army":["h/army-astc.f3ec665d244a.bundle",9647296,2223807],"dragon":["h/dragon-astc.be7092377029.bundle",6933760,3988225],"dwarf":["h/dwarf-astc.f107bd3c81e3.bundle",6638000,1501772],"elemental":["h/elemental-astc.0cbe85253059.bundle",6207120,2503371],"elf":["h/elf-astc.3827c4392ea3.bundle",4971232,2397410],"fight":["h/fight-astc.25ec51f54d3f.bundle",6182320,2373977],"monster":["h/monster-astc.ec9a163b343a.bundle",6264960,2443388],"pirate":["h/pirate-astc.a2482cd231f8.bundle",5296592,3813703],"robot":["h/robot-astc.aee61b89dc4d.bundle",3452608,550245],"steampunk":["h/steampunk-astc.b614c3342f5b.bundle",6988480,4583500],"tusk":["h/tusk-astc.4f56b47ace29.bundle",4807856,2477052],"undead":["h/undead-astc.bd1dd4123312.bundle",3417184,573280]}}};
+const $=s=>document.querySelector(s);
+const status=t=>$('#status').textContent=t;
+function fail(text,detail){
+ for(const id of['#bar','#status','#tip','.links','#go'])$(id).style.display='none';
+ const m=$('#msg');m.style.display='block';
+ m.innerHTML=text+'<br><br><a href="/fling-forts/">Play classic Fling Forts instead</a>'+(detail?'<details><summary>Details</summary>'+String(detail).replace(/[<&]/g,c=>c==='<'?'&lt;':'&amp;')+'</details>':'');
+ window.ff3d.error=String(detail||text);
+}
+window.ff3d={version:RELEASE.version,ready:false,error:null};
+for(const evt of['contextmenu','gesturestart','dblclick','selectstart','dragstart'])
+ window.addEventListener(evt,e=>e.preventDefault(),{passive:false});
+const tips=['When you aim the fling, the ring shows how far it reaches.','Siege troops break buildings; shooters hit flyers.','Two lanes: push one, defend the other.','Upgrade your fling to reach the enemy fort.'];
+let tip=0;const tipTimer=setInterval(()=>$('#tip').textContent=tips[tip++%tips.length],3500);$('#tip').textContent=tips[tip++];
+
+// Capability checks: WebGL 2 is required; pick the texture format the GPU can sample directly so phones
+// do not unpack desktop (DXT) textures into raw RGBA, which costs memory and can crash low-end phones.
+const probe=document.createElement('canvas').getContext('webgl2');
+const coarse=matchMedia('(pointer:coarse)').matches;
+const mem=navigator.deviceMemory||0;
+let data=RELEASE.files.data.default, tex='default';
+if(probe){
+ if(RELEASE.files.data.astc&&probe.getExtension('WEBGL_compressed_texture_astc')){data=RELEASE.files.data.astc;tex='astc'}
+ else if(RELEASE.files.data.dxt&&probe.getExtension('WEBGL_compressed_texture_s3tc')){data=RELEASE.files.data.dxt;tex='dxt'}
+}
+window.ff3d.texture=tex;
+const dpr=Math.min(window.devicePixelRatio||1,(coarse&&mem&&mem<4)?1.5:2);
+if(!probe){
+ fail('This browser cannot run Fling Forts 3D (it needs WebGL 2). Try the latest Chrome, Edge, Firefox or Safari.','webgl2 unavailable');
+}else{
+ let counted=false;
+ window.ff3d.onBytes=(sent,total)=>{
+  counted=true;(window.ff3d.progress??=[]).push([Math.round(performance.now()),Math.round(sent),Math.round(total)]);
+  $('#fill').style.width=Math.round(sent/total*100)+'%';status(Math.round(sent/total*100)+'% · '+Math.round(sent/1e6)+' of '+Math.round(total/1e6)+' MB');
+ };
+ const s=document.createElement('script');
+ s.src=RELEASE.files.loader;
+ s.onerror=()=>fail('The game could not be downloaded. Check your connection and reload.','loader.js failed to load');
+ s.onload=()=>createUnityInstance($('#field'),{
+  dataUrl:data, frameworkUrl:RELEASE.files.framework, codeUrl:RELEASE.files.code,
+  streamingAssetsUrl:'StreamingAssets', cacheControl:url=>/\/h\//.test(url)?'immutable':'must-revalidate', companyName:'Teng Games', productName:'Fling Forts 3D', productVersion:RELEASE.version,
+  devicePixelRatio:dpr,
+  showBanner:(msg,type)=>{if(type==='error')fail('Something went wrong while starting the game.',msg);else console.warn(msg)}
+ },p=>{p=Math.max(0,Math.min(1,p||0));if(counted&&p<.9)return;$('#fill').style.width=Math.round(p*100)+'%';status(p<.9?'Loading the forts… '+Math.round(p*100)+'%':'Building the battlefield…')})
+ .then(game=>{
+  window.ff3d.instance=game;window.ff3d.ready=true;clearInterval(tipTimer);
+  // Phones: one tap goes full screen (portrait lock where allowed) and unlocks sound; desktop starts at once.
+  if(coarse){
+   for(const id of['#bar','#status','#tip'])$(id).style.display='none';
+   $('#go').style.display='block';
+  }else start();
+ }).catch(e=>fail(/memory|OOM|allocat/i.test(String(e))?'Your device ran out of memory loading the game. Close other tabs or apps and try again.':'The game could not start.',e&&e.stack||e));
+ document.body.appendChild(s);
+}
+// Android's edge swipe must not end a match while a child pulls a fling: one back only uses up the extra step
+// (two backs with no touch between still leave). From the menus and loading screen sessions.
+function guardBack(){if(matchMedia('(pointer:coarse)').matches&&window.ff3d.started&&!history.state?.play)history.pushState({play:1},'')}
+addEventListener('pointerdown',guardBack,{capture:true,passive:true});
+function start(){$('#load')?.remove();$('#field').focus();window.ff3d.started=true;guardBack()}
+$('#go').addEventListener('click',async()=>{
+ try{if(document.fullscreenEnabled)await document.documentElement.requestFullscreen({navigationUI:'hide'});await screen.orientation?.lock?.('portrait')}catch(e){}
+ start();
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){$('#field').focus();window.dispatchEvent(new Event('resize'))}});
+</script>
+</body>
+</html>
