@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="/tg-profile.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#51c9f6">
+  <title>Rocket Stumpy</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:,">
+</head>
+<body>
+  <main id="game" data-mode="ready" aria-label="Rocket Stumpy">
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <button id="field" type="button" aria-label="Jump. Press again in the air for a rocket boost." hidden></button>
+    <header>
+      <div class="scores">
+        <span class="stat" aria-label="Distance">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 29V4" stroke-width="4"/>
+            <path fill="#fff" d="M6 5C14 0 20 10 28 4V20C20 26 15 16 6 21Z"/>
+            <path fill="currentColor" stroke="none" d="M6 5Q10 3 13 4V12Q9 11 6 13ZM13 12L21 14V22L13 20ZM21 6Q25 7 28 4V12Q25 15 21 14Z"/></svg>
+          <span><b id="score">0</b><small>m</small></span>
+        </span>
+        <span class="stat" aria-label="Best distance">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#ffb723" d="M8 7H2Q2 17 11 17M24 7H30Q30 17 21 17M14 18V25H9V29H23V25H18V18"/>
+            <path fill="#ffdc45" d="M7 4H25Q25 20 16 20Q7 20 7 4Z"/><path stroke="#fffceb" d="M11 8L12 12"/></svg>
+          <span><b id="best">0</b><small>m</small></span>
+        </span>
+        <span class="stat" id="tally" aria-label="Stars">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#ffdb2f" d="M16 2L20.4 11L30 12L23 19L25 29L16 24L7 29L9 19L2 12L12 11Z"/></svg>
+          <b id="stars">0</b>
+        </span>
+      </div>
+      <div class="tools">
+        <button class="round" id="sound" aria-label="Sound" aria-pressed="true" title="Toggle sound (M)">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M4 12H10L18 5V27L10 20H4Z"/>
+            <path class="waves" d="M22 11Q26 16 22 21M26 7Q33 16 26 25"/><path class="cross" d="M23 12L30 20M23 20L30 12"/></svg>
+        </button>
+        <button class="round" id="pause" aria-label="Pause" title="Pause (P)" hidden>
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path stroke-width="6" d="M10 7V25M22 7V25"/></svg>
+        </button>
+      </div>
+    </header>
+    <div id="menu">
+      <h1 class="sr">Rocket Stumpy</h1>
+      <div id="result" hidden>
+        <h2 id="headline"></h2>
+        <p id="summary"></p>
+      </div>
+      <button id="action" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke-width="4" d="M5 3L20 12L5 21Z"/></svg>
+        <span id="label">Play</span>
+      </button>
+      <p id="hint"><span id="how">Tap or Space to jump</span> <i>★</i> Again to boost!</p>
+    </div>
+    <div id="status" class="sr" role="status"></div>
+  </main>
+  <script src="runner.js"></script>
+  <script src="art.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
