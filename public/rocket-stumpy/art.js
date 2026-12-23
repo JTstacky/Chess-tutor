@@ -466,37 +466,211 @@ function Studio(canvas) {
     }
   }
 
-  const colors={shield:"#39dfff",magnet:"#fd78ba",extra:"#ff9144",slow:"#ad96ff"};
-  function token(kind,x,y,z) {
-    start(x,y,z);
-    if (kind==="star") {
-      draw("M0-16L5-5L16-4L8 5L10 16L0 10L-10 16L-8 5L-16-4L-5-5Z",gold,ink,3);
-      draw("M-8-1L-2-2L0-7",null,cream,3);
-      end(); return;
+  // Icon master artwork. Coordinates cover a 100-unit square, with the
+  // origin at its centre. No fonts or external sprite assets are needed.
+  const ice="#8afcff", sunny="#fff477", steel="#7896bf";
+  const colors={shield:"#55efff",magnet:"#ff7faf",extra:"#ffbd3e",slow:"#bc96ff"};
+  function shine(d,w=4) { draw(d,null,"#fffde9",w); }
+  function eyes(x,y,gap,height) {
+    for (const sign of [-1,1]) {
+      oval(x+gap*sign,y,height*.56,height,ice);
+      dot(x+gap*sign-1,y-height*.48,height*.22,"white");
     }
-    dot(0,0,31,colors[kind],ink,4);
-    dot(0,0,26,null,cream,2);
-    if (kind==="shield") {
-      draw("M0-19Q7-14 17-14Q18 11 0 20Q-18 11-17-14Q-7-14 0-19Z","#1468da",ink,3);
-      draw("M-8-1L-2 6L9-7",null,cream,4.5);
-    } else if (kind==="magnet") {
-      start(0,0,1,1,.53);
-      draw("M-17-16V1C-17 24 17 24 17 1V-16H6V0C6 9-6 9-6 0V-16Z",red,ink,3);
-      for(const u of [-17,6]) box(u,-16,11,8,1,cream,ink,2);
-      end();
-    } else if (kind==="extra") {
-      for (const v of [-8,6]) {
-        start(0,v);
-        draw("M-15 1L0-10L15 1V11L0 1L-15 11Z",gold,ink,3);
-        end();
-      }
-    } else {
-      dot(0,0,17,cream,ink,3);
-      draw("M0-11V0L-8 5",null,ink,4);
-      dot(0,0,3,red);
+  }
+  function shieldArt() {
+    const crest="M0 -44Q21 -32 40 -33Q45 20 0 45Q-45 20 -40 -33Q-21 -32 0 -44Z";
+    draw(crest,gradient(-40,36,"#ecffff","#42f2ff","#1765d4"),ink,6);
+    draw("M0-33Q14-25 31-24Q32 13 0 34Q-32 13-31-24Q-14-25 0-33Z",
+      gradient(-25,29,"#1685ee","#2743a7"),"#1754ad",3);
+    draw("M0-32L0 32Q-29 12-30-23Z","#287be7",null);
+    shine("M-34-20L-34-27Q-15-29-2-37",3.5);
+    box(-25,-17,50,28,13,ink,"#89fbff",3);
+    eyes(0,-3,11,7.8);
+    draw("M-8 17L0 23L8 17",null,ice,4);
+    for (const x of [-33,33]) dot(x,-11,2.3,cream);
+  }
+  function boostArt() {
+    start(0,-2,1,1,.39);
+    draw("M-13 19Q-19 36 0 50Q19 36 13 19Z","#ff502e",ink,5);
+    draw("M-9 22Q-10 33 0 43Q10 33 9 22Z",sunny,null);
+    draw("M-21-3Q-39 5-35 29L-15 17H15L35 29Q39 5 21-3Z","#ff4625",ink,5);
+    box(-16,11,32,14,5,steel,ink,5);
+    box(-13,-45,26,17,5,steel,ink,5);
+    line(-7,-40,5,-40,cream,4);
+    box(-24,-34,48,51,12,gradient(-33,18,"#ffe934","#ff9824","#f55026"),ink,6);
+    box(-17,-27,34,38,7,"#ae3023");
+    draw("M-4-24H13L4-8H15L-11 11L-5-3H-16Z",sunny,"#803813",2.5);
+    shine("M-17-22Q-17-28-9-28H0",3.5);
+    line(-13,17,13,17,ink,4);
+    end();
+  }
+  function magnetArt() {
+    start(0,0,.95,.95,.41);
+    const u="M-39-32V5C-39 56 39 56 39 5V-32H14V5C14 24-14 24-14 5V-32Z";
+    draw(u,gradient(-29,40,"#ff88c6","#ff316d","#bb1860"),ink,6);
+    draw("M-32 7Q-31 34 0 36Q30 34 32 8Q24 29 0 28Q-24 28-32 7Z","#992253",null);
+    shine("M-31-3Q-32 9-27 17",5);
+    for(const x of [-27,27]) {
+      box(x-13,-37,26,23,4,steel,ink,5);
+      box(x-10,-34,20,12,2,"#ddffff");
+      line(x-6,-29,x+1,-29,"white",4);
+    }
+    draw("M-2-46H12L4-30H12L-10-6L-5-23H-14Z",gold,ink,4);
+    end();
+  }
+  function timeArt() {
+    // A brass wind-up key, purple rails and a pinched glass sand chamber.
+    start(0,5,1,1,-.12);
+    line(0,-25,0,-40,ink,12);
+    line(0,-25,0,-40,gold,6);
+    for(const x of [-9,9]) {
+      dot(x,-40,10,gold,ink,4.5);
+      dot(x,-40,3.7,ink);
+    }
+    const glass="M-27-22Q-26-6-9 1V4Q-26 11-27 30H27Q26 11 9 4V1Q26-6 27-22Z";
+    draw(glass,gradient(-21,28,"#a2efff","#faffff","#59d1f5"),ink,5);
+    draw("M-17-13H17Q11-4 2 0L0 16L-2 0Q-11-4-17-13Z","#fc7b17",null);
+    draw("M-20 27Q-12 17 0 12Q13 17 20 27Z",gold,"#e68023",2);
+    shine("M-21-18Q-20-11-13-6",3);
+    for(const y of [-29,25]) {
+      box(-34,y,68,14,6,"#8250e2",ink,5);
+      line(-26,y+4,19,y+4,"#d3aeff",4);
+      dot(25,y+7,3,sunny);
     }
     end();
   }
+  function starArt() {
+    const shape="M0-43Q3-44 16-16L43-12Q48-10 42-4L23 14L28 38Q29 45 21 40L0 29L-21 40Q-29 45-28 38L-23 14L-42-4Q-48-10-43-12L-16-16Z";
+    draw(shape,gradient(-34,40,"#fff981","#ffda23","#ff8621"),ink,7);
+    draw("M-20 32L0 8L21 32L0 22Z","#ff9c12",null);
+    shine("M-30-6L-12-9L-3-27",5);
+    for(const x of [-9,9]) oval(x,3,4.1,7.5,ink);
+  }
+  function flagArt() {
+    start(1,0,1,1,.11);
+    box(-42,29,38,13,5,"#ff6b35",ink,6);
+    line(-25,-32,-25,29,ink,11);
+    draw("M-23-33C1-49 19-15 42-34V12C20 30 0-2-23 13Z",cream,ink,7);
+    draw("M-22-32Q-12-39-2-35V-13Q-13-16-22-10ZM-2-13L19-6V16L-2 10ZM19-28Q30-22 41-33V-11Q32-3 19-6Z","#087eb6",null);
+    draw("M-20-9Q-9-17 9-9Q29 0 40-11",null,ink,3);
+    dot(-26,-36,8,red,ink,5);
+    dot(-28,-38,3,cream);
+    end();
+  }
+  function cupArt() {
+    for(const side of [-1,1]) {
+      start(0,0,side,1);
+      const handle="M20-24H43Q43 3 19 3";
+      draw(handle,null,ink,16);
+      draw(handle,null,gold,6);
+      end();
+    }
+    box(-9,7,18,25,4,gold,ink,6);
+    box(-25,26,50,16,5,"#eb5536",ink,6);
+    line(-12,33,12,33,sunny,5);
+    draw("M-29-36H29Q30 14 0 16Q-30 14-29-36Z",gradient(-32,16,"#fff880",gold,"#ef8020"),ink,6);
+    box(-34,-42,68,12,5,"#ffc323",ink,5);
+    shine("M-20-22Q-20-11-16-6",5);
+    star(3,-10,13,cream,"#e78116",2);
+  }
+  function speakerArt(muted) {
+    box(-42,-17,31,34,8,"#ffac22",ink,6);
+    line(-35,-8,-35,4,cream,4);
+    draw("M-24-16L2-34Q8-39 8-28V28Q8 39 2 34L-24 16Z",
+      gradient(-30,32,"#8efcff","#11c4ed","#2466c6"),ink,6);
+    shine("M-17-13L-1-23",4);
+    if (muted) {
+      for (const w of [17,8]) for (const sign of [-1,1])
+        line(20,sign*11,39,-sign*11,w===17?ink:red,w);
+    } else {
+      draw("M20-11Q29 0 20 11M32-23Q53 0 32 23",null,ink,7);
+    }
+  }
+  function buttonArt(kind) {
+    if (kind==="pause") {
+      for (const x of [-18,18]) {
+        box(x-12,-34,24,68,8,gradient(-33,33,"#96ffff","#37cdf8","#3979da"),ink,7);
+        line(x-5,-23,x-5,5,cream,4);
+        dot(x,21,4,"#194779");
+      }
+    } else if (kind==="restart") {
+      draw("M-36-37L-25-25C3-50 43-29 41 5C40 39 1 52-24 31L-11 15C3 27 19 18 20 4C21-11 4-20-10-10L2 1H-40Z",
+        gradient(-34,37,"white","#c4ffff","#53e0ff"),ink,6);
+      draw("M-32-21L-15-6H-33Z",gold,null);
+      shine("M-10-23Q12-35 27-15",4);
+    } else {
+      start(kind==="resume" ? -10 : 5,0,kind==="resume" ? .84 : 1,1);
+      draw("M-26-32Q-26-44-15-38L35-7Q44 0 35 7L-15 38Q-26 44-26 32Z",
+        gradient(-33,36,"white","#fff9c9","#ffca39"),ink,6);
+      draw("M-18 20L20 0L-18 31Z","#ffad22",null);
+      shine("M-17 0V-25L5-12",5);
+      end();
+      if (kind==="resume") box(24,-34,15,68,6,ice,ink,6);
+      else for(const y of [-11,11]) line(-39,y,-32,y,cream,7);
+    }
+  }
+  // A larger portrait for the catalog. Keep the antenna, scarf and rim
+  // inside the transparent square, including the dark perimeter stroke.
+  function catalogArt() {
+    start(0,0,.95,.95,-.105);
+    draw("M-17 17Q-37 9-50 26L-37 27L-44 39Q-29 39-13 29Z",
+      gradient(14,37,"#ff9d25","#fa4334","#be2242"),ink,4);
+    draw("M-41 24Q-34 18-24 21",null,"#ffbc66",3);
+    box(-23,21,54,20,9,gradient(21,41,"#ff8146","#ff4331","#c72549"),ink,4);
+    line(-12,36,15,36,"#fc6044",2.4);
+    line(-10,-20,-17,-39,ink,7);
+    line(-10,-20,-17,-39,"#91a6c3",3);
+    dot(-17,-39,9,gradient(-47,-30,"#ff9661","#ff4733","#bc2247"),ink,4);
+    dot(-20,-42,2.7,cream);
+    box(33,-7,14,26,6,"#f0951b",ink,4);
+    box(-37,-26,79,56,19,gradient(-24,29,"#ffef54","#ffbf1e","#eb6319"),ink,4.5);
+    box(-30,-24,69,46,16,gradient(-23,22,"#fff079","#ffca22","#ffac18"));
+    shine("M-24-11Q-22-20-10-20H8",3.3);
+    dot(15,-20,1.7,cream);
+    box(-23,-13,66,37,15,"#d47614");
+    box(-22,-14,65,36,15,gradient(-13,22,"#43527d","#202747","#101c3c"),ink,4);
+    draw("M-18 1Q-18-11-6-11H17L6 0Z","#51668c",null);
+    draw("M-14-6Q-11-10-4-10",null,"#adbedd",1.6);
+    eyes(12,2,15,7.4);
+    draw("M6 9Q12 17 18 9",null,ice,3);
+    for(const x of [-6,29]) line(x-2,12,x+2,12,"#fe8792",2.8);
+    dot(-34,5,13,gradient(-8,16,"#ffd62b","#f47019"),ink,4);
+    dot(-34,5,8.4,gold,ink,2.5);
+    line(-37,2,-31,8,"#fff388",3);
+    end();
+    star(32,-35,10,"#ffdf27",ink,2.8);
+    star(42,-23,3.8,cream,ink,4);
+  }
+  function toy(kind,x,y,size) {
+    start(x,y,size/100);
+    if (kind==="shield") shieldArt();
+    else if (kind==="extra") boostArt();
+    else if (kind==="magnet") magnetArt();
+    else if (kind==="slow") timeArt();
+    else if (kind==="star") starArt();
+    else if (kind==="cup") cupArt();
+    else if (kind==="flag") flagArt();
+    else if (kind==="sound" || kind==="muted") speakerArt(kind==="muted");
+    else if (kind==="catalog") catalogArt();
+    else buttonArt(kind);
+    end();
+  }
+
+  // Use the same vector originals for fixed controls and high-resolution export.
+  function illustrate(surface,kind) {
+    const scene=c;
+    c=surface.getContext("2d");
+    try {
+      c.lineJoin=c.lineCap="round";
+      toy(kind,surface.width/2,surface.height/2,Math.min(surface.width,surface.height));
+    } finally { c=scene; }
+  }
+  for(const surface of canvas.ownerDocument?.querySelectorAll("canvas[data-toy]") || []) {
+    // Keep the final downscale small on low-density phone displays.
+    surface.width=surface.height=Math.min(128,Math.ceil(32*devicePixelRatio));
+    illustrate(surface,surface.dataset.toy);
+  }
+
   function goodies(s,offset,t) {
     let offered=false;
     for (const item of s.items) {
@@ -508,11 +682,10 @@ function Studio(canvas) {
       const y=ground-item.y+sin(t*4+item.at*6)*4;
       if (power) {
         oval(x,ground,28,4,"#16344265");
-        dot(x,y,40,"#fffad774");
-        star(x+29,y-29,8,cream);
-        star(x-34,y+17,6,cream);
+        star(x+36,y-30,10,cream,ink,1.8);
+        star(x-37,y+20,7,colors[item.kind],ink,2.3);
       }
-      token(item.kind,x,y,1);
+      toy(item.kind,x,y,power ? 82 : 37);
     }
   }
   function effect(s,anim) {
@@ -521,14 +694,26 @@ function Studio(canvas) {
     const seconds=Math.ceil((s.until-s.ticks)*Runner.stepDuration(s));
     const names={slow:"Slow motion",extra:"Extra boost",magnet:"Star magnet"};
     const label=anim.notice ? anim.message : names[kind]+"  "+seconds+"s";
-    start(W*.53,H*(phoneWide?.215:.185),phoneWide?1.17:1);
+    start(W*.53,H*(phoneWide ? .215 : .185),phoneWide ? 1.17 : 1);
     c.font="900 21px Arial, sans-serif";
-    const width=c.measureText(label).width+(colors[kind]?72:32);
-    box(-width/2,-22,width,46,23,ink);
-    if (colors[kind]) token(kind,-width/2+23,1,.56);
+    const accent=colors[kind], timed=s.power===kind;
+    const textWidth=c.measureText(label).width;
+    const width=textWidth+(accent ? 78 : 32), left=-width/2;
+    box(left,-22,width,46,23,gradient(-22,24,"#424879","#222947","#1b2041"),ink,4);
+    line(left+33,-18,-left-24,-18,"#6572a2",2);
+    if (accent) {
+      toy(kind,left+17,0,60);
+      dot(-left-13,0,3,accent);
+    }
+    if (timed) {
+      const portion=(s.until-s.ticks)*Runner.DT/Runner.duration[s.power];
+      const x=left+52;
+      line(x,16,x+textWidth,16,"#0e1434",5);
+      line(x,16,x+textWidth*portion,16,accent,4);
+    }
     c.fillStyle=cream;
     c.textBaseline="middle"; c.textAlign="center";
-    c.fillText(label,colors[kind]?16:0,2);
+    c.fillText(label,accent ? 13 : 0,timed ? -1 : 2);
     end();
   }
 
@@ -700,5 +885,5 @@ function Studio(canvas) {
       if (anim.award>0 && !anim.notice) caption(W/2,H*(s.power?.33:.24),anim.awardText,gold);
     }
   }
-  return {resize,render};
+  return {resize,render,illustrate};
 }

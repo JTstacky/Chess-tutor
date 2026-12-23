@@ -17,7 +17,7 @@ body {
   touch-action: none;
   overscroll-behavior: none;
 }
-canvas, #field { position: absolute; inset: 0; width: 100%; height: 100%; }
+#scene, #field { position: absolute; inset: 0; width: 100%; height: 100%; }
 button {
   font: inherit;
   font-weight: 1000;
@@ -53,13 +53,24 @@ header {
 .scores, .round { height: var(--size); font-size: calc(var(--size) * .45); }
 .round { width: var(--size); pointer-events: auto; }
 .tools { gap: calc(var(--size) * .24); }
-svg { width: 1.28em; height: 1.28em; stroke: currentColor; fill: none; stroke-width: 2.7; stroke-linecap: round; stroke-linejoin: round; }
+[data-toy] {
+  display: block;
+  width: 1.28em;
+  height: 1.28em;
+  flex: none;
+  pointer-events: none;
+}
+.round [data-toy] { transform: scale(1.16); }
 .stat { gap: .3em; padding: 0 .76em; font-weight: 1000; letter-spacing: -.035em; }
 .stat + .stat { border-left: .11em solid #dfceb4; }
 [data-mode=ready] #tally { display: none; }
 .stat b { -webkit-text-stroke: .035em; font-variant-numeric: tabular-nums; }
 small { margin-left: .12em; font-size: .72em; }
-#sound[aria-pressed=true] .cross, #sound[aria-pressed=false] .waves { display: none; }
+#sound[aria-pressed=true] [data-toy=muted],
+#sound[aria-pressed=false] [data-toy=sound],
+main:not([data-mode=ready]) [data-toy=play],
+main:not([data-mode=paused]) [data-toy=resume],
+main:not([data-mode=over]) [data-toy=restart] { display: none; }
 #menu {
   position: absolute;
   inset: 0;
@@ -89,7 +100,18 @@ h1,h2,p { margin: 0; }
   text-shadow: 0 .075em #bb3420;
   -webkit-text-stroke: .026em white;
 }
-#action svg { width: .78em; height: .78em; filter: drop-shadow(0 .075em #bb3420); }
+#action [data-toy] { width: .78em; height: .78em; transform: scale(1.48); }
+#action::before, #action::after {
+  content: "";
+  position: absolute;
+  width: .16em;
+  height: .16em;
+  background: #ffda8b;
+  border-radius: 50%;
+  box-shadow: inset 0 -.05em #ec8c34, 0 0 0 .05em #aa331d;
+}
+#action::before { left: .32em; }
+#action::after { right: .32em; }
 @media (hover: hover) {
   .round:hover, #action:hover { filter: brightness(1.08); }
 }
@@ -106,7 +128,13 @@ h1,h2,p { margin: 0; }
   -webkit-text-stroke: .28em var(--milk);
   text-shadow: 0 .12em var(--milk);
 }
-#hint i { font-style: normal; font-size: .84em; margin: 0 .28em; color: #f15327; }
+#hint [data-toy] {
+  display: inline-block;
+  width: 1.08em;
+  height: 1.08em;
+  margin: 0 .15em;
+  vertical-align: -.16em;
+}
 #result { top: 34%; font-size: calc(4.5 * var(--unit)); }
 h2 {
   color: #ffde46;
