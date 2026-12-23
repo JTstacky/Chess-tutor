@@ -9,8 +9,8 @@
 // It is never called for files the browser already keeps. window.ff3d.countsBytes says the counter is there.
 (sizes => {
 const fetchGameFile = window.fetch.bind(window);
-const wasmName = "h/code.3e618ac6620a.wasm";
-const wasmParts = [["h/code.3e618ac6620a.part1.wasm",25165824],["h/code.3e618ac6620a.part2.wasm",21211221]];
+const wasmName = "h/code.bc066ddd322d.wasm";
+const wasmParts = [["h/code.bc066ddd322d.part1.wasm",25165824],["h/code.bc066ddd322d.part2.wasm",21387300]];
 window.fetch = (input, init) => {
   const base = new URL("./", location.href);
   const url = new URL(input.url ?? input, base);
@@ -54,6 +54,7 @@ window.fetch = (input, init) => {
   return response;
 };
 
+
   const real = window.fetch, seen = {}; let on = false;
   const mark = () => { if (window.ff3d) window.ff3d.countsBytes = on; };
   if (!window.TransformStream || !real) return;
@@ -80,7 +81,7 @@ window.fetch = (input, init) => {
   // Only one of the phone and PC data files is fetched; count the one that is.
   const datas = Object.keys(sizes).filter(k => /\.data$/.test(k));
   const dataKey = () => datas.find(k => k in seen) || datas.find(k => k.includes(window.ff3d?.texture + '.')) || datas[0];
-})({"h/code.3e618ac6620a.wasm":[46377045,46377045],"h/dxt.e4898a6c8957.data":[15245472,15245472],"h/astc.e664fa33a82c.data":[16654736,16654736]});
+})({"h/code.bc066ddd322d.wasm":[46553124,46553124],"h/astc.ee61b220e8f7.data":[16665574,16665574],"h/dxt.5cb75def90bf.data":[15255185,15255185]});
 // Put into the page by ship.mjs. One queue for everything fetched after the menu is up (music, race packs), so the
 // files take turns on a slow line instead of fighting over it.
 //   window.ff3dLater.get(url, rank) -> Promise<ArrayBuffer>   lower rank goes first; asking again with a lower rank moves it up
@@ -316,7 +317,7 @@ window.ff3dMusic = (() => {
 <title>Fling Forts 3D</title>
 <link rel="icon" href="art/icon-48.png" sizes="48x48">
 <link rel="apple-touch-icon" href="art/icon-180.png">
-<link rel="preload" href="h/loader.5bb9d82a908a.js" as="script">
+<link rel="preload" href="h/loader.1cf9312e6f31.js" as="script">
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#152331;color:#fff1cc;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -361,7 +362,7 @@ canvas{position:relative;display:block;width:100%;height:100%;outline:0;backgrou
 </main>
 <div id="rotate"><div>&#x1F4F1;</div>Turn your phone upright to play</div>
 <script>
-const RELEASE={"version":"twelve-public-3","files":{"data":{"astc":"h/astc.e664fa33a82c.data","dxt":"h/dxt.e4898a6c8957.data","default":"h/dxt.e4898a6c8957.data"},"loader":"h/loader.5bb9d82a908a.js","framework":"h/framework.4e9e261144ee.js","code":"h/code.3e618ac6620a.wasm"},"mb":{"dxt":15.8,"astc":17.5},"music":{"army":{"m4a":"h/music-army.8598fdb7870d.m4a","webm":"h/music-army.b213b5014273.webm"},"dwarf":{"m4a":"h/music-dwarf.3ce143dc9c04.m4a","webm":"h/music-dwarf.51917f5108aa.webm"},"menu":{"m4a":"h/music-army.8598fdb7870d.m4a","webm":"h/music-army.b213b5014273.webm"}},"packs":{"dxt":{"alien":["h/alien-dxt.4783c5c7134b.bundle",5396688,2626662],"army":["h/army-dxt.52507f744ba7.bundle",9647296,2223850],"dragon":["h/dragon-dxt.395b751d70bd.bundle",7241216,3402865],"dwarf":["h/dwarf-dxt.a4858d71fb23.bundle",6638000,1501495],"elemental":["h/elemental-dxt.9fa102197d0e.bundle",6498192,2160033],"elf":["h/elf-dxt.084ef94d3d4c.bundle",5109424,2180747],"fight":["h/fight-dxt.3ea18308a58f.bundle",6182320,2372967],"monster":["h/monster-dxt.09ddc519b890.bundle",6346720,2374914],"pirate":["h/pirate-dxt.8116db249922.bundle",5676784,3250124],"robot":["h/robot-dxt.aee61b89dc4d.bundle",3452608,550245],"steampunk":["h/steampunk-dxt.a876ef0c9817.bundle",7352400,4087066],"tusk":["h/tusk-dxt.50989c639eb3.bundle",5058912,2204227],"undead":["h/undead-dxt.bd1dd4123312.bundle",3417184,573280]},"astc":{"alien":["h/alien-astc.a63ab1d4454e.bundle",5185712,2959772],"army":["h/army-astc.f3ec665d244a.bundle",9647296,2223807],"dragon":["h/dragon-astc.be7092377029.bundle",6933760,3988225],"dwarf":["h/dwarf-astc.f107bd3c81e3.bundle",6638000,1501772],"elemental":["h/elemental-astc.0cbe85253059.bundle",6207120,2503371],"elf":["h/elf-astc.3827c4392ea3.bundle",4971232,2397410],"fight":["h/fight-astc.25ec51f54d3f.bundle",6182320,2373977],"monster":["h/monster-astc.ec9a163b343a.bundle",6264960,2443388],"pirate":["h/pirate-astc.a2482cd231f8.bundle",5296592,3813703],"robot":["h/robot-astc.aee61b89dc4d.bundle",3452608,550245],"steampunk":["h/steampunk-astc.b614c3342f5b.bundle",6988480,4583500],"tusk":["h/tusk-astc.4f56b47ace29.bundle",4807856,2477052],"undead":["h/undead-astc.bd1dd4123312.bundle",3417184,573280]}}};
+const RELEASE={"version":"twelve-public-4","files":{"data":{"dxt":"h/dxt.5cb75def90bf.data","astc":"h/astc.ee61b220e8f7.data","default":"h/dxt.5cb75def90bf.data"},"loader":"h/loader.1cf9312e6f31.js","framework":"h/framework.03d070c798e4.js","code":"h/code.bc066ddd322d.wasm"},"mb":{"dxt":15.8,"astc":17.6},"music":{"army":{"m4a":"h/music-army.8598fdb7870d.m4a","webm":"h/music-army.b213b5014273.webm"},"dwarf":{"m4a":"h/music-dwarf.3ce143dc9c04.m4a","webm":"h/music-dwarf.51917f5108aa.webm"},"menu":{"m4a":"h/music-army.8598fdb7870d.m4a","webm":"h/music-army.b213b5014273.webm"}},"packs":{"dxt":{"robot":["h/robot-dxt.aee61b89dc4d.bundle",3452608,550245],"undead":["h/undead-dxt.99915bb3df1f.bundle",4605328,1082613],"dwarf":["h/dwarf-dxt.07394f4cdef6.bundle",6638000,1502288],"elf":["h/elf-dxt.084ef94d3d4c.bundle",5109424,2180747],"tusk":["h/tusk-dxt.50989c639eb3.bundle",5058912,2204227],"elemental":["h/elemental-dxt.9fa102197d0e.bundle",6498192,2160033],"army":["h/army-dxt.c69b094cbdc9.bundle",9647296,2223671],"alien":["h/alien-dxt.4783c5c7134b.bundle",5396688,2626662],"monster":["h/monster-dxt.09ddc519b890.bundle",6346720,2374914],"fight":["h/fight-dxt.065324767491.bundle",6182320,2373771],"dragon":["h/dragon-dxt.7c60e96fbcac.bundle",7314432,3414767],"pirate":["h/pirate-dxt.8116db249922.bundle",5676784,3250124],"steampunk":["h/steampunk-dxt.a876ef0c9817.bundle",7352400,4087066]},"astc":{"dwarf":["h/dwarf-astc.09b8a8c110f2.bundle",6638000,1503243],"robot":["h/robot-astc.aee61b89dc4d.bundle",3452608,550245],"elf":["h/elf-astc.3827c4392ea3.bundle",4971232,2397410],"undead":["h/undead-astc.8fd932a8130f.bundle",4532544,1225916],"army":["h/army-astc.cd00f058f7ff.bundle",9647296,2223699],"tusk":["h/tusk-astc.4f56b47ace29.bundle",4807856,2477052],"elemental":["h/elemental-astc.0cbe85253059.bundle",6207120,2503371],"fight":["h/fight-astc.fc7e756cd36d.bundle",6182320,2373322],"alien":["h/alien-astc.a63ab1d4454e.bundle",5185712,2959772],"pirate":["h/pirate-astc.a2482cd231f8.bundle",5296592,3813703],"monster":["h/monster-astc.ec9a163b343a.bundle",6264960,2443388],"dragon":["h/dragon-astc.46c23c698036.bundle",7006976,4002878],"steampunk":["h/steampunk-astc.b614c3342f5b.bundle",6988480,4583500]}}};
 const $=s=>document.querySelector(s);
 const status=t=>$('#status').textContent=t;
 function fail(text,detail){
