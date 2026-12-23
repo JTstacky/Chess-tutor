@@ -5,16 +5,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#51c9f6">
-  <title>Rocket Stumpy</title>
-  <link rel="stylesheet" href="style.css">
+  <meta name="application-name" content="Rocket Robot">
+  <meta name="description" content="Run, jump and rocket through the hills. Stay on the ground to slip under purple spikes.">
+  <title>Rocket Robot</title>
+  <link rel="stylesheet" href="style.css?v=8c86856">
   <link rel="icon" href="data:,">
 </head>
 <body>
-  <main id="game" data-mode="ready" aria-label="Rocket Stumpy">
+  <main id="game" data-mode="ready" aria-label="Rocket Robot">
     <canvas id="scene" aria-hidden="true"></canvas>
-    <button id="field" type="button" aria-label="Jump. Press again in the air for a rocket boost." hidden></button>
+    <button id="field" type="button" aria-label="Jump. Press again in the air for a rocket boost. Stay on the ground under purple spikes." hidden></button>
     <header>
-      <div class="scores">
+      <div class="scores" role="group" aria-label="Rocket Robot scores">
         <span class="stat" aria-label="Distance">
           <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 29V4" stroke-width="4"/>
             <path fill="#fff" d="M6 5C14 0 20 10 28 4V20C20 26 15 16 6 21Z"/>
@@ -42,7 +44,7 @@
       </div>
     </header>
     <div id="menu">
-      <h1 class="sr">Rocket Stumpy</h1>
+      <h1 class="sr">Rocket Robot</h1>
       <div id="result" hidden>
         <h2 id="headline"></h2>
         <p id="summary"></p>
@@ -51,12 +53,12 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke-width="4" d="M5 3L20 12L5 21Z"/></svg>
         <span id="label">Play</span>
       </button>
-      <p id="hint"><span id="how">Tap or Space to jump</span> <i>★</i> Again to boost!</p>
+      <p id="hint"><span id="how">Tap or Space to jump</span> <i>★</i> <span id="tip">Again to boost!</span></p>
     </div>
     <div id="status" class="sr" role="status"></div>
   </main>
-  <script src="runner.js"></script>
-  <script src="art.js"></script>
-  <script src="game.js"></script>
+  <script src="runner.js?v=8c86856"></script>
+  <script src="art.js?v=8c86856"></script>
+  <script src="game.js?v=8c86856"></script>
 </body>
 </html>

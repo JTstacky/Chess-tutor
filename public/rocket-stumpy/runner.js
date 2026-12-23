@@ -12,10 +12,10 @@
   // belong to the chunk. The sequencer never inserts individual obstacles.
   const opener = ["welcome", "hops", "bounce", "flight", "tempo"];
   const patterns = {
-    welcome: {span:8.5,  beats:[[3.5,"B"],[7,"B"]], power:"shield"},
-    hops:    {span:8.25, beats:[[3,"G"],[6.25,"B"]], power:"shield"},
+    welcome: {span:8.5,  beats:[[3.5,"B"],[7,"U"]], power:"shield"},
+    hops:    {span:8.25, beats:[[3,"G"],[6.25,"C"]], power:"shield"},
     bounce:  {span:12,   beats:[[3.25,"M"],[6.25,"G"],[9.75,"M"]], power:"magnet"},
-    flight:  {span:8.5,  beats:[[3.75,"R"],[6.5,"B"]], power:"extra"},
+    flight:  {span:8.5,  beats:[[3.75,"R"],[6.5,"W"]], power:"extra"},
     tempo:   {span:8.5,  beats:[[3.25,"M"],[5,"B"],[6.75,"G"]], power:"slow"},
     steps:   {span:8,    beats:[[3,"B"],[4.5,"B"],[6.25,"G"]]},
     bob:     {span:7.5,  beats:[[3,"M"],[4.5,"B"],[6,"M"]]},
@@ -24,9 +24,19 @@
     relay:   {span:7.5,  beats:[[3,"M"],[4.5,"G"],[6,"B"]]},
     lift:    {span:9,    beats:[[3,"G"],[5,"R"],[7.5,"M"]]},
     parade:  {span:9,    beats:[[3,"B"],[4.5,"M"],[6,"B"],[7.5,"G"]]},
-    launch:  {span:9,    beats:[[3,"M"],[4.75,"G"],[6.5,"R"]]}
+    launch:  {span:9,    beats:[[3,"M"],[4.75,"G"],[6.5,"R"]]},
+    tunnel:  {span:8.5, beats:[[3,"C"],[4.75,"U"],[6.75,"W"]]},
+    canopy:  {span:9, beats:[[3,"U"],[5,"G"],[7,"U"]]},
+    switch:  {span:9.5, beats:[[3,"U"],[5,"R"],[7.5,"U"]]},
+    convoy:  {span:9.75, beats:[[3,"W"],[4.5,"W"],[6.25,"U"],[8,"C"]]},
+    arches:  {span:9, beats:[[3,"U"],[5,"U"],[7,"M"]]},
+    freight: {span:9.5, beats:[[3,"C"],[4.75,"G"],[6.5,"U"],[8,"B"]]},
+    hangar:  {span:9.75, beats:[[3,"M"],[5,"U"],[7,"R"]]},
+    rally:   {span:9, beats:[[3,"W"],[4.75,"C"],[6.5,"U"]]}
   };
   const repeat = Object.keys(patterns).filter(name => !opener.includes(name));
+  const kinds={B:"barrier", G:"gap", R:"gap", M:"mover", U:"overhead", C:"cargo", W:"wheel"};
+  const spikes={bottom:146, housing:225};
   const powers = ["shield","extra","magnet","slow"];
   const duration = {extra:6, magnet:6, slow:3.75};
   const rate = s => s.power === "slow" ? .625 : 1;
@@ -38,7 +48,7 @@
     if (!chunk.beats.length || !Number.isInteger(chunk.span*120)) throw Error("Bad span");
     let ready = 3;
     for (const [beat,code] of chunk.beats) {
-      if (!Number.isInteger(beat*120) || beat < ready || !["B","M","G","R"].includes(code))
+      if (!Number.isInteger(beat*120) || beat < ready || !Object.hasOwn(kinds,code))
         throw Error("Unsafe beat");
       ready = beat + (code === "R" ? 2.25 : 1.5);
     }
@@ -58,13 +68,16 @@
     }
     return pattern.beats.map(([beat, code], i) => {
       const at = start + beat, easy = at < 30;
-      const span = {M:48/speed(at), G:easy ? .30 : .48, R:1.035, B:easy ? .175 : .20}[code];
+      // Cap each ground obstacle at 0.20 seconds, including low-speed wheels.
+      const span = {U:.34, C:.19, W:Math.min(.20,64/speed(at)), M:48/speed(at),
+        G:easy ? .30 : .48, R:1.035, B:easy ? .175 : .20}[code];
       const x = position(at);
       return {
         id:id+i, group:name, start, at, x, w:position(at+span)-x,
-        kind:code==="B" ? "barrier" : code==="M" ? "mover" : "gap",
+        kind:kinds[code],
         rocket:code==="R", phase:phase + i*Math.PI/2,
-        height:easy ? 46 : Math.min(70, 54 + Math.floor((at-30)/2)),
+        height:code==="C" ? (easy ? 56 : 80) : code==="W" ? span*speed(at) :
+          easy ? 46 : Math.min(70, 54 + Math.floor((at-30)/2)),
         items:i===0 ? items : []
       };
     });
@@ -96,6 +109,12 @@
     if (o.kind !== "mover") return o.height;
     const wave = Math.sin(5*(t-o.at)+o.phase);
     return o.at < 30 ? 59 + 11*wave : 66 + 18*wave;
+  }
+
+  function touches(o,s) {
+    // The housing continues to the ceiling. Only the space below is open.
+    if (o.kind==="overhead") return s.y + 96 >= spikes.bottom;
+    return o.kind!=="gap" && s.y + 6 < heightAt(o,s.time);
   }
 
   function create(seed, collect = true) {
@@ -212,7 +231,7 @@
           s.cleared++;
           s.events.push("pass");
         }
-      } else if (o.kind !== "gap" && !o.saved && s.y + 6 < heightAt(o, s.time)) {
+      } else if (!o.saved && touches(o,s)) {
         if (s.shield) protect(s,o);
         else s.dead = o.kind;
       }
@@ -220,7 +239,7 @@
     if (s.dead) s.events.push("crash");
   }
   const api = { create, course, step, press, speed, heightAt, patterns, DT, COYOTE, BUFFER,
-    opener, repeat, validate, chunk, powers, duration, rate, stepDuration };
+    spikes, opener, repeat, validate, chunk, powers, duration, rate, stepDuration };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Runner = api;
 })(globalThis);

@@ -5,6 +5,7 @@
   const sound = $("sound"), pause = $("pause");
   const art = Studio($("scene"));
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const how = matchMedia("(pointer: coarse)").matches ? "Tap to jump" : "Tap or Space to jump";
   const read = key => {
     try { return localStorage.getItem("rocket-stumpy." + key); }
     catch { return null; }
@@ -69,7 +70,7 @@
   function reset() {
     run = Runner.create(Math.floor(Math.random() * 4294967296));
     anim.bits.length = 0;
-    anim.jump = anim.boost = anim.land = anim.award = anim.notice = 0;
+    anim.pitch = anim.jump = anim.boost = anim.land = anim.award = anim.notice = 0;
     lastScore = 0;
     $("score").textContent = "0";
     $("stars").textContent = "0";
@@ -87,6 +88,7 @@
   }
   function animate(dt) {
     anim.time += dt;
+    anim.pitch += (Math.tanh(run.vy/340)-anim.pitch)*(1-Math.exp(-dt/.055));
     for(const [key,duration] of [["jump",.16],["land",.15],["boost",.34],["award",1.15],["notice",1.2]]) {
       anim[key] = Math.max(0,anim[key]-dt/duration);
     }
@@ -113,7 +115,7 @@
     $("menu").hidden = playing;
     if (playing) {
       field.focus({preventScroll:true});
-      $("status").textContent = "Running. Tap or press Space to jump. Again to boost!";
+      $("status").textContent = "Running. Tap or press Space to jump. Again to boost! Run under purple spikes.";
       return;
     }
     const lost = next === "over";
@@ -123,7 +125,10 @@
     $("headline").textContent = headline;
     $("summary").textContent = run.score + " m  ·  Best " + best + " m";
     $("label").textContent = lost ? "Play again" : "Resume";
-    $("status").textContent = headline + " " + $("summary").textContent;
+    const spikes=run.dead==="overhead";
+    $("how").textContent=spikes ? "Purple spikes" : how;
+    $("tip").textContent=spikes ? "Run under them!" : "Again to boost!";
+    $("status").textContent = headline + " " + $("summary").textContent + (spikes ? " Run under purple spikes." : "");
     action.focus({preventScroll:true});
     if (lost) lockedUntil = last + 350;
   }
@@ -171,7 +176,8 @@
       if (e === "crash") { anim.boost=0; setMode("over"); }
     }
     run.events.length = 0;
-    if (run.ground && run.ticks%10===0) burst(1,-20,-4);
+    // A puff at toe-off every half-cycle, tied to distance even during slow motion.
+    if (run.ground && (run.x+56-20.16)%56 < Runner.speed(run.time)*Runner.DT) burst(2,-23,-3);
     if (anim.boost>0 && run.ticks%4===0) burst(2,-40,-run.y+3,true);
   }
   function frame(now) {
@@ -239,7 +245,7 @@
     dirty = true;
     anim.bits.length = 0;
   });
-  if (matchMedia("(pointer: coarse)").matches) $("how").textContent = "Tap to jump";
+  $("how").textContent = how;
   sound.setAttribute("aria-pressed", String(!muted));
   $("best").textContent = best;
   reset();

@@ -1,3 +1,20 @@
+// A full cycle covers 112 track units. Stance is exactly one unit
+// backwards per unit of track. Hermite recovery matches both endpoint speeds.
+function robotStep(distance) {
+  const phase=(distance%112)/112;
+  function foot(p) {
+    if (p<=.36) return {x:(.18-p)*112,y:0,angle:0,contact:true};
+    const k=(p-.36)/.64, lift=Math.sin(Math.PI*k);
+    return {
+      x:112*(-.18+.36*k*k*(3-2*k)-.64*k*(1-k)*(1-2*k)),
+      y:-13*lift, angle:.46*Math.sin(2*Math.PI*k), contact:false
+    };
+  }
+  return {near:foot(phase),far:foot((phase+.5)%1),
+    swing:-Math.cos(2*Math.PI*(phase+.07)),
+    bounce:3*Math.cos(4*Math.PI*(phase-.16))};
+}
+
 // All illustration is drawn in local coordinates. The ground line is y = 0
 // for characters, obstacles and turf. Positive y points down on the canvas.
 function Studio(canvas) {
@@ -77,11 +94,7 @@ function Studio(canvas) {
     K:"M1 1H19V24L31 1H51L33 31L51 63H30L19 40V63H1Z",
     E:"M3 1H48V16H22V24H44V39H22V48H48V63H3Z",
     T:"M0 1H50V18H34V63H16V18H0Z",
-    S:"M48 6L42 20Q22 11 20 18C19 24 49 22 49 43Q49 64 23 64Q9 64 0 58L6 43Q27 54 29 47C31 40 2 42 2 21Q2 0 26 0Q40 0 48 6Z",
-    U:"M1 1H19V40Q19 48 25 48Q31 48 31 40V1H49V40Q49 64 25 64Q1 64 1 40Z",
-    M:"M0 63V1H17L25 22L33 1H50V63H34V34L27 51H23L16 34V63Z",
-    P:"M2 1H26Q50 1 50 24Q50 47 26 47H20V63H2ZM20 16V32H25Q32 32 32 24Q32 16 25 16Z",
-    Y:"M-1 1H18L25 21L32 1H51L34 40V63H16V40Z"
+    B:"M2 1H28Q48 1 48 18Q48 28 40 31Q50 34 50 46Q50 63 28 63H2ZM20 15V26H25Q31 26 31 20Q31 15 25 15ZM20 38V49H26Q33 49 33 43Q33 38 26 38Z"
   };
   function word(str, yellow) {
     const letters = [...str].map((key, i) => {
@@ -125,7 +138,7 @@ function Studio(canvas) {
       draw("M241 53Q329 37 349 1Q352 44 301 73Z",cream,ink,5);
       start(348,9,1,1,.65); rocket(); end();
       start(8,0,.925); word("ROCKET",false); end();
-      start(0,70); word("STUMPY",true); end();
+      start(1,70,1.2,1); word("ROBOT",true); end();
       star(-22,25,15,gold,ink,2.8);
       star(-37,106,10,cream,ink,2.5);
       star(360,104,15,gold,ink,2.6);
@@ -358,6 +371,67 @@ function Studio(canvas) {
     c.fillText(text,0,1);
     end();
   }
+  function overhead(o,t) {
+    const w=o.w, {bottom,housing}=Runner.spikes;
+    const teeth=Math.round(w/23);
+    start(0,-housing);
+    // A solid, full-width piston continues off the top in either orientation.
+    const ceiling=housing-ground-8;
+    box(0,ceiling,w,18-ceiling,2,"#62389c",ink,4);
+    rect(6,ceiling,w-16,10-ceiling,"#9054d7");
+    rect(9,ceiling,5,10-ceiling,"#c18aff");
+    for(let y=-76;y>ceiling-18;y-=96) {
+      box(-1,y,w+2,15,4,"#67339e",ink,3);
+      line(4,y+4,w-4,y+4,"#ce92ff",3);
+      for(const x of [9,w-9]) dot(x,y+8,2.5,cream);
+      start(w/2,y+43);
+      draw("M-13-6L0 3L13-6",null,"#6534a1",7);
+      end();
+    }
+    for(let i=0;i<teeth;i++) {
+      start(w*(i+.5)/teeth,0,w/teeth/24,(housing-bottom)/79);
+      draw("M-12 32H12L1 79Z","#b555ff",ink,3.5);
+      draw("M-7 40L1 62L0 40Z","#f9c4ff",null);
+      end();
+    }
+    box(-3,0,w+6,38,9,"#6b34b0",ink,4);
+    line(5,6,w-5,6,"#da90ff",5);
+    for (const x of [8,w-8]) dot(x,20,4,"#ffbaf9",ink,2);
+    for (let i=-1;i<=1;i++) {
+      start(w/2+i*20,18+2*sin(t*6));
+      draw("M-6-1L0 5L6-1",null,gold,5);
+      end();
+    }
+    caption(w/2,-28,"RUN UNDER","#f9dcff");
+    end();
+    for (let i=-1;i<=1;i++) {
+      start(w/2+i*22,15);
+      draw("M-5-6L2 0L-5 6",null,ink,7);
+      draw("M-5-6L2 0L-5 6",null,cream,3);
+      end();
+    }
+  }
+  function cargo(o) {
+    const w=o.w,h=o.height;
+    box(0,-h,w,h,5,"#eb6b22",ink,5);
+    box(6,6-h,w-12,h-12,3,"#b64627","#753640",3);
+    for(const [a,b] of [[10,w-10],[w-10,10]]) {
+      line(a,-h+10,b,-10,"#783335",12);
+      line(a,-h+10,b,-10,"#ffb638",7);
+    }
+    for(const x of [6,w-6]) for(const y of [-6,6-h]) dot(x,y,2.5,cream);
+  }
+  function wheel(o,t) {
+    start(o.w/2,-o.height/2,o.height/64,o.height/64,-t*4);
+    dot(0,0,30,"#e54534",ink,4);
+    for(let i=0;i<8;i++) {
+      c.rotate(tau/8);
+      box(-5,-29,10,11,2,gold);
+    }
+    dot(0,0,16,"#677893",ink,4);
+    dot(0,0,7,cream,ink,3);
+    end();
+  }
   function chasm(o,t) {
     const w=o.w;
     rect(0,0,w,H-ground,gradient(0,H-ground,"#145c7080","#202445db"));
@@ -458,45 +532,73 @@ function Studio(canvas) {
     end();
   }
 
-  function boot(x,y,angle) {
-    start(x,y,1,1,angle);
-    box(-7,-20,14,14,4,"#737e9d",ink,4);
-    draw("M-11-12H4Q17-12 17-3Q17 1 11 1H-9Q-13 1-13-3Z",red,ink,3.6);
-    line(-9,-3,13,-3,"#ffac43",3);
+  function leg(foot,far,bend) {
+    const hip=far ? 4 : -6;
+    const knee=(foot.x+hip)*.5+5;
+    const shin=-17+bend*.45+foot.y*.4;
+    for(const [color,w] of [[ink,14],[far?"#526383":"#93b3cc",8]]) {
+      line(hip,-28+bend,knee,shin,color,w);
+      line(knee,shin,foot.x,foot.y-7,color,w);
+    }
+    start(foot.x,foot.y-2,1,1,foot.angle);
+    draw("M-12-12H3Q15-12 18-4Q18 0 12 0H-11Q-14 0-12-12Z",far?"#b6353b":red,ink,3.5);
+    line(-9,-3,14,-3,far?"#e67837":"#ffcb47",3);
+    line(3,-9,8,-8,cream,2);
     end();
   }
-  function hand(x,y,a) {
-    start(x,y,1,1,a);
-    box(-6,-19,12,19,5,"#7284a5",ink,3.8);
-    box(-9,-10,18,12,4,gold,ink,3.4);
-    dot(0,4,10,"#aedce7",ink,3.5);
-    oval(2,0,5,3,cream);
-    end();
+  function arm(swing,far,air,bend) {
+    const sx=far ? 10 : -13, sy=-42+bend;
+    const ex=sx-4+16*swing, ey=sy+14-3*swing*swing;
+    const x=sx+7+29*swing, y=sy+15-10*swing*swing-7*swing-air*5;
+    for(const [color,w] of [[ink,14],[far?"#536891":"#89a9c9",8]]) {
+      line(sx,sy,ex,ey,color,w);
+      line(ex,ey,x,y,color,w);
+    }
+    dot(sx,sy,9,gold,ink,3);
+    dot(sx,sy,3,"#e08314");
+    dot(x,y,10,far?"#78a1c2":"#ade7f6",ink,3.6);
+    oval(x+2,y-4,5,3,cream);
   }
   function bot(s,t,mode,pose) {
-    const running = mode !== "ready" && s.ground && !s.dead;
-    const idle = mode==="ready";
-    const cycle = running ? s.x*.084 : 0;
-    const stride = sin(cycle), bend = idle ? sin(t*3)*1.4 : running ? 2*cos(2*cycle) : 0;
-    const flame = pose.boost>0;
-    const hurt = !!s.dead;
-    const footY = ground-s.y;
-    const puff = reduced ? 0 : pose.land*.22 - pose.jump*.17;
-    const size = idle ? Math.min(phoneWide?1.42:1.29, W/650) : 1;
-    const tilt = hurt ? -.28 : running ? .07 : !idle && !reduced ? Math.min(.13,-s.vy*.00018) : -.026;
+    const idle=mode==="ready", hurt=!!s.dead;
+    const flame=pose.boost>0;
+    const footY=ground-s.y;
+    const size=idle ? Math.min(phoneWide?1.42:1.29, W/650) : 1;
+    const step=robotStep(s.x);
+    const mix=(a,b,k)=>a+(b-a)*k;
+    const f=Math.min(1,Math.max(0,s.y/76));
+    const air=f*f*(3-2*f);
+    const thrust=sin(Math.PI*pose.boost), compression=sin(Math.PI*pose.land);
+    const bend=idle ? sin(t*3)*1.4 : reduced ? 0 :
+      step.bounce*(1-air)+compression*4-sin(Math.PI*pose.jump)*3;
+    const puff=reduced ? 0 : compression*.10 - sin(Math.PI*pose.jump)*.09;
+    const tilt=hurt ? -.26 : idle ? .055 : reduced ? .12 :
+      mix(.14,.015-.085*pose.pitch,air)-thrust*.08;
     if (s.ground) oval(hero,ground+1,38*size,6,"#2024456b");
     if (s.shield) {
-      dot(hero,footY-54,68,"#55ddff47","#0968b7",6);
-      dot(hero,footY-54,65,null,"#84ffff",4);
-      start(hero,footY-54);
+      dot(hero,footY-57,70,"#55ddff47","#0968b7",6);
+      dot(hero,footY-57,67,null,"#84ffff",4);
+      start(hero,footY-57);
       draw("M-53-27Q-47-43-29-52",null,cream,6);
       star(53,35,10,cream);
       end();
     }
-    start(hero,footY,size*(1+puff),size*(1-puff),tilt);
+    start(hero,footY,size);
+    function foot(p,far) {
+      if (idle) return {x:far?12:-11,y:0,angle:0};
+      return {x:mix(p.x,far?19:-15,air),y:mix(p.y,far?-14:-5,air),
+        angle:mix(p.angle,far?-.28:.48,air)};
+    }
+    const swing=idle ? -.54 : mix(step.swing,-.91,air);
+    leg(foot(step.far,true),true,bend);
+    arm(-swing,true,air,bend);
+    leg(foot(step.near,false),false,bend);
+    // Only the sprung torso tilts and squashes. The soles stay in track space.
+    start(0,-25+bend,1+puff,1-puff,tilt);
+    c.translate(0,25);
     if (flame) {
-      start(-29,-32,1,1,0.42);
-      const l=32+30*pose.boost+5*sin(t*49);
+      start(-34,-32,1,1,.61);
+      const l=10+54*thrust+4*sin(t*49);
       oval(0,l*.46,16,l*.68,"#fff6a474");
       c.beginPath(); c.moveTo(-11,0);
       c.quadraticCurveTo(-17,l*.38,-1,l);
@@ -506,49 +608,45 @@ function Studio(canvas) {
       oval(0,l*.21,5,l*.25,cream);
       end();
     }
-    const airborne = !s.ground;
-    boot(11+stride*11,airborne ? -11 : -Math.max(0,-cos(cycle))*8,airborne ? -.27 : stride*.27);
-    hand(26-12*stride,-33+bend,airborne ? -1.2 : -.46+stride*.6);
-    boot(-10-stride*11,airborne ? -2 : -Math.max(0,cos(cycle))*8,airborne ? .42 : -stride*.27);
-    start(0,bend);
-    // Rocket pack, scarf and chassis
-    box(-38,-44,18,15,4,"#91b5d7",ink,4);
-    box(-41,-65,21,31,9,red,ink,4);
-    line(-37,-56,-37,-48,"#ffad5e",3);
-    box(-22,-54,45,37,12,"#f3911b",ink,4);
-    box(-18,-53,39,30,8,gold);
-    box(0,-40,15,12,4,ink);
-    box(4,-37,7,6,2,s.power==="extra"?gold:s.boosted?"#74729c":"#61ffeb");
-    draw("M-23-45Q-40-60-54-48L-48-43L-53-37Q-35-43-21-37Z",red,ink,3);
-    box(-23,-52,48,10,5,red,ink,3.5);
-    hand(-23-stride*10,-32,airborne ? .86 : .32-stride*.48);
-    start(0,-70,1,1,idle?.03*sin(t*2):0);
-    line(-9,-20,-13,-38,ink,4.8);
-    dot(-14,-39,6.3,red,ink,3.4);
-    dot(-16,-41,2,cream);
-    box(26,-12,13,24,5,"#f58d1b",ink,4);
-    box(-36,-26,70,51,17,"#fa9220",ink,4.6);
-    box(-34,-24,66,43,15,gold);
-    draw("M-29-11Q-27-21-17-21H8",null,"#fff08a",4);
-    box(-25,-16,57,35,13,"#11203c",ink,3.4);
-    box(-22,-14,51,29,10,"#20304e");
-    draw("M-21-4Q-21-13-10-13H14L-2 1H-21Z","#283e5d",null);
-    dot(-32,1,11.5,"#ec7623",ink,3.4);
-    dot(-32,1,7.5,gold,ink,2.4);
-    line(-34,-1,-30,3,"#fff18e",2);
-    const blink = !reduced && t%3.8>3.68;
-    const eyes = "#79fffa";
-    for(const x of [-7,18]) {
+    box(-39,-44,18,15,4,"#91b5d7",ink,4);
+    box(-42,-65,21,31,9,red,ink,4);
+    line(-38,-56,-38,-48,"#ffad5e",3);
+    box(-21,-55,44,34,11,"#f3911b",ink,4);
+    box(-17,-54,38,27,8,gold);
+    box(5,-42,14,12,4,ink);
+    box(8,-39,8,6,2,s.power==="extra"?gold:s.boosted?"#74729c":"#61ffeb");
+    start(-16,-50,1,1,.06+.09*sin(t*14));
+    draw("M0 0Q-25-12-49 3L-36 6L-43 15Q-20 4 0 10Z",red,ink,3);
+    end();
+    box(-23,-55,48,10,5,red,ink,3.5);
+    start(4,-76,1,1,idle ? .03*sin(t*2) : -.035);
+    line(-13,-20,-23,-37,ink,4.8);
+    dot(-23,-38,6.3,red,ink,3.4);
+    dot(-25,-40,2,cream);
+    box(-36,-26,70,51,17,"#ed801e",ink,4.6);
+    box(-27,-24,60,44,15,gold);
+    draw("M-22-12Q-20-21-10-21H16",null,"#fff08a",4);
+    // Side panel, one visible ear and a visor wrapping around the leading edge.
+    box(-11,-17,49,36,13,"#11203c",ink,3.6);
+    box(-8,-14,43,29,10,"#20304e");
+    draw("M-6-4Q-6-13 4-13H23L10 0H-6Z","#30476a",null);
+    dot(-25,1,13,"#ec7623",ink,3.6);
+    dot(-25,1,8.5,gold,ink,2.4);
+    line(-28,-1,-22,3,"#fff18e",2.5);
+    const blink=!reduced && t%3.8>3.68;
+    const eyes="#79fffa";
+    for(const x of [8,29]) {
       if(hurt) {
         line(x-3,-4,x+3,3,eyes,2.8);
         line(x+3,-4,x-3,3,eyes,2.8);
       } else if(blink) line(x-3,0,x+3,0,eyes,3);
-      else oval(x,-1,3.9,6.1,eyes);
+      else oval(x,-1,x===8?4.2:3,6.1,eyes);
     }
-    if (hurt || flame) oval(6,8,3.5,3.6,eyes);
-    else draw("M1 6Q6 13 11 6",null,eyes,2.5);
+    if (hurt || flame) oval(20,8,3.5,3.6,eyes);
+    else draw("M15 6Q20 13 25 6",null,eyes,2.5);
     end();
     end();
+    arm(swing,false,air,bend);
     end();
   }
 
@@ -580,7 +678,10 @@ function Studio(canvas) {
       if(o.kind==="barrier") barrier(o,t);
       if(o.kind==="gap") chasm(o,t);
       if(o.kind==="mover") mover(o,s.time,t*1.8);
-      if(mode==="running" && o.at<=20 && o.at-s.time<.58 && s.time<o.at && !s.jumped) {
+      if(o.kind==="overhead") overhead(o,t);
+      if(o.kind==="cargo") cargo(o);
+      if(o.kind==="wheel") wheel(o,t);
+      if(mode==="running" && o.kind!=="overhead" && o.at<=20 && o.at-s.time<.58 && s.time<o.at && !s.jumped) {
         caption(o.w/2,-118,"JUMP!",cream);
       }
       end();
