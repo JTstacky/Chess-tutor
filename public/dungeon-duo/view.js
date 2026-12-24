@@ -26,6 +26,7 @@ window.onresize=resize;
 function scene(menu){
   const n=menu?0:room,b=menu?0:62,h=H-b;
   c.drawImage(images['hall'+n],0,b,W,h);
+  atmosphere(n,b,h);
   const warm=n===2?'#93faff8c':'#ffae2966';
   for(const sign of [-1,1]){
     const x=W*(.5+sign*[.106,.148,.147,.134,.167][n]);
@@ -199,7 +200,8 @@ function playerArt(p){
   const col=colors[p.i],traceMode=mode==='trace';
   const pace=p.walk&&!motion.matches?abs(sin(p.step)) : 0;
   const pose=!p.hp||p.flinch>0?3:p.swing>0?2:p.walk&&(motion.matches||pace>.48)?1:0;
-  const windup=motion.matches?0:pose===2?.135*sin(p.swing*12):sin(p.step)*pace*.046;
+  const windup=motion.matches?0:sin(p.step)*pace*.046;
+  footing(x,y,34);
   oval(x,y,30,10,'#110a26a1',col,3);
   if(!p.hp){
     if(p.down<.42)finishArt({...p,x,r:12,t:.42-p.down,max:.42,player:true});
@@ -209,13 +211,11 @@ function playerArt(p){
     oval(p.x,p.y,89,89,'#f0657d22',col,2);
     return
   }
-  if(p.guard>0){
-    glow(x,y-33,78,'#ffe354aa');
-    oval(x,y-30,50,54,'#ffcc441b','#fff2a1',3);
-    icon(0,x+32,y-4,35)
-  }
+  if(p.guard>0)sunGuard(x,y);
   const bob=motion.matches?0:pace*6+(!p.walk?1.4*sin(now*4+p.i):0);
-  poseArt(p,'heroes',pose,x,y+5,86,pose===3?-.11:windup,bob);
+  const act=actionFrame(p);
+  if(act)heroStrike(p,x,y,act);
+  else poseArt(p,'heroes',pose,x,y+5,86,pose===3?-.11:windup,bob);
   if(p.flinch>0)star(x,y-45,16,'#ffb6ad');
   if(abs(x-p.x)>4)poly([x,y,p.x,y],null,col,2);
   // Feet indicate the true collision center when the heroes overlap.
@@ -315,7 +315,7 @@ function field(){
   }
   hazards.forEach(warning);foes.forEach(telegraph);
   drops.forEach(g=>gem(g.x,g.y,1));
-  fallen.forEach(finishArt);foes.forEach(critter);magic.forEach(spellArt);shots.forEach(projectileArt);
+  fallen.forEach(finishArt);foes.forEach(critter);magic.forEach(spellArt);shots.forEach(missile);
   talentArt();players.forEach(playerArt);particles();
   if(mode==='trace')label('Trace both glowing paths together',W/2,96,23,white,ink,6);
   else if(!seal&&noticeTime>0){
