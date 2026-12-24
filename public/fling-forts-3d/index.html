@@ -9,8 +9,8 @@
 // It is never called for files the browser already keeps. window.ff3d.countsBytes says the counter is there.
 (sizes => {
 const fetchGameFile = window.fetch.bind(window);
-const wasmName = "h/code.bc066ddd322d.wasm";
-const wasmParts = [["h/code.bc066ddd322d.part1.wasm",25165824],["h/code.bc066ddd322d.part2.wasm",21387300]];
+const wasmName = "h/code.b5e1daa916c6.wasm";
+const wasmParts = [["h/code.b5e1daa916c6.part1.wasm",25165824],["h/code.b5e1daa916c6.part2.wasm",21395575]];
 window.fetch = (input, init) => {
   const base = new URL("./", location.href);
   const url = new URL(input.url ?? input, base);
@@ -55,6 +55,7 @@ window.fetch = (input, init) => {
 };
 
 
+
   const real = window.fetch, seen = {}; let on = false;
   const mark = () => { if (window.ff3d) window.ff3d.countsBytes = on; };
   if (!window.TransformStream || !real) return;
@@ -81,7 +82,7 @@ window.fetch = (input, init) => {
   // Only one of the phone and PC data files is fetched; count the one that is.
   const datas = Object.keys(sizes).filter(k => /\.data$/.test(k));
   const dataKey = () => datas.find(k => k in seen) || datas.find(k => k.includes(window.ff3d?.texture + '.')) || datas[0];
-})({"h/code.bc066ddd322d.wasm":[46553124,46553124],"h/astc.ee61b220e8f7.data":[16665574,16665574],"h/dxt.5cb75def90bf.data":[15255185,15255185]});
+})({"h/code.b5e1daa916c6.wasm":[46561399,46561399],"h/astc.fe0e912c9a57.data":[16746055,16746055],"h/dxt.80b2aadb1eb3.data":[15369419,15369419]});
 // Put into the page by ship.mjs. One queue for everything fetched after the menu is up (music, race packs), so the
 // files take turns on a slow line instead of fighting over it.
 //   window.ff3dLater.get(url, rank) -> Promise<ArrayBuffer>   lower rank goes first; asking again with a lower rank moves it up
@@ -169,6 +170,10 @@ window.ff3dPacks = (() => {
 // sample by Web Audio. Files come only from RELEASE.music through ff3dLater. Written without ?. and ?? for old phones.
 window.ff3dMusic = (() => {
   const PRE = .25, LOOP = 60;
+  // Keep the two-track public package playable and fall back if a race track cannot be loaded.
+  const legacy = { menu: 'army', pirate: 'army', dragon: 'army', elemental: 'army', undead: 'dwarf',
+    robot: 'army', steampunk: 'army', alien: 'army', monster: 'dwarf', tusk: 'dwarf', elf: 'dwarf' };
+  function raceTrack(name) { return name && (file(name) ? name : legacy[name] || name); }
   const LEVEL = { menu: .28, match: .16, ending: .3, sudden: .3, lift: 1.33, paused: .4 };
   const RANK = { menu: 10, race: 30, sting: 40 };
   const STINGS = ['sudden', 'victory', 'defeat', 'draw'];
@@ -199,6 +204,7 @@ window.ff3dMusic = (() => {
     return fetchTrack(name, rank).then(f => {
       delete bytes[name];   // decoding empties it; the browser's cache still has the file
       return new Promise((yes, no) => { const p = ctx.decodeAudioData(f.data, yes, no); if (p && p.catch) p.catch(no); })
+        .then(buffer => ({ buffer, start: f.ext === 'mp3' ? 0 : PRE }))
         .catch(e => { note('cannot decode', name + '.' + f.ext); bad[f.ext] = true; return file(name) ? decode(name, rank) : Promise.reject(e || new Error('decode')); });
     });
   }
@@ -229,19 +235,24 @@ window.ff3dMusic = (() => {
     if (loop && (loop.name !== want || !enabled)) stop(.6);
     if (!want || !enabled || !ctx || loop || loading === want) return;
     const name = want; loading = name;
-    decode(name, name === 'menu' ? RANK.menu : RANK.race).then(b => {
+    decode(name, name === 'menu' ? RANK.menu : RANK.race).then(({ buffer, start }) => {
       if (loading === name) loading = null;
       if (want !== name || !enabled || loop) return;
       const src = ctx.createBufferSource(), gain = ctx.createGain();
-      src.buffer = fold(b); src.loop = true; src.loopStart = PRE; src.loopEnd = PRE + LOOP;
-      gain.gain.value = 0; src.connect(gain); gain.connect(bus.tone); src.start(0, PRE);
+      src.buffer = fold(buffer); src.loop = true; src.loopStart = start; src.loopEnd = Math.min(buffer.duration, start + LOOP);
+      gain.gain.value = 0; src.connect(gain); gain.connect(bus.tone); src.start(0, start);
       ramp(gain.gain, name === 'menu' ? LEVEL.menu : LEVEL.match, .25);
       loop = { name, src, gain }; note('play', name);
-    }).catch(e => { if (loading === name) loading = null; note('no track', name + ' ' + (e && e.message)); });
+    }).catch(e => {
+      if (loading === name) loading = null;
+      note('no track', name + ' ' + (e && e.message));
+      const fallback = legacy[name];
+      if (want === name && enabled && fallback && file(fallback)) { want = fallback; follow(); }
+    });
   }
   function readyStings() {
     if (!ctx || !enabled) return;
-    for (const n of STINGS) if (!stings[n]) { stings[n] = 'wait'; decode(n, RANK.sting).then(b => { stings[n] = b; }, () => { delete stings[n]; }); }
+    for (const n of STINGS) if (!stings[n]) { stings[n] = 'wait'; decode(n, RANK.sting).then(({ buffer }) => { stings[n] = buffer; }, () => { delete stings[n]; }); }
   }
   function sting(name, level) {
     const b = stings[name]; if (!enabled || away || !ctx || ctx.state !== 'running' || !b || b === 'wait') return 0;
@@ -257,7 +268,7 @@ window.ff3dMusic = (() => {
     if (!ctx) {
       const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
       try { ctx = new C(); } catch (e) { return; }
-      build(); note('sound on', ctx.sampleRate + ' ' + (mono ? 'mono' : 'stereo')); follow(); if (race && want === race) readyStings();
+      build(); note('sound on', ctx.sampleRate + ' ' + (mono ? 'mono' : 'stereo')); follow(); if (race && want === raceTrack(race)) readyStings();
     }
     if (ctx.state !== 'running') { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); }
   }
@@ -269,7 +280,7 @@ window.ff3dMusic = (() => {
   document.addEventListener('freeze', leave); document.addEventListener('resume', back);
   if (coarse) { window.addEventListener('blur', leave); window.addEventListener('focus', back); window.addEventListener('pointerdown', () => { if (away) back(); }, { capture: true, passive: true }); }   // a call shown over the page
 
-  const fetchRace = () => { if (enabled && race && want === 'menu') fetchTrack(race, RANK.race).catch(() => {}); };
+  const fetchRace = () => { if (enabled && race && want === 'menu') fetchTrack(raceTrack(race), RANK.race).catch(() => {}); };
   return {
     menu(r) {
       if (race !== r) { if (race) forget(race); race = r || null; }
@@ -281,8 +292,9 @@ window.ff3dMusic = (() => {
     match(r) {
       if (race !== r) { if (race) forget(race); race = r || null; }
       if (asked.menu) forget('menu'); delete bytes.menu;
-      if (loop && loop.name === race) stop(.2);   // a rematch starts the track again
-      want = race; hushStings(); plain(); follow(); readyStings();
+      const track = raceTrack(race);
+      if (loop && loop.name === track) stop(.2);   // a rematch starts the track again
+      want = track; hushStings(); plain(); follow(); readyStings();
     },
     sudden() {
       if (lifted) return 0; lifted = true; const heard = sting('sudden', LEVEL.sudden);
@@ -317,7 +329,7 @@ window.ff3dMusic = (() => {
 <title>Fling Forts 3D</title>
 <link rel="icon" href="art/icon-48.png" sizes="48x48">
 <link rel="apple-touch-icon" href="art/icon-180.png">
-<link rel="preload" href="h/loader.1cf9312e6f31.js" as="script">
+<link rel="preload" href="h/loader.6273fdfbdd81.js" as="script">
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#152331;color:#fff1cc;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -341,6 +353,7 @@ canvas{position:relative;display:block;width:100%;height:100%;outline:0;backgrou
 #rotate{display:none;position:fixed;inset:0;z-index:5;background:#152331f2;place-content:center;text-align:center;font-size:20px;font-weight:700;padding:24px}
 #rotate div{font-size:56px;margin-bottom:12px}
 @media (orientation:landscape) and (max-height:520px) and (pointer:coarse){#rotate{display:grid}}
+#home{display:none;font-size:13px;line-height:1.35;color:#ffe7a8;text-shadow:0 1px 4px #000}
 #go{display:none;padding:14px 40px;border-radius:14px;border:3px solid #6b3d12;background:linear-gradient(#ffd77a,#e09a2d);color:#3a2207;font:900 22px system-ui;box-shadow:0 4px 0 #6b3d12,0 8px 20px #000a;touch-action:manipulation}
 </style>
 </head>
@@ -353,6 +366,7 @@ canvas{position:relative;display:block;width:100%;height:100%;outline:0;backgrou
   <div id="foot">
    <div id="msg"></div>
    <button id="go" type="button">Tap to play</button>
+   <div id="home"></div>
    <div id="bar"><div id="fill"></div></div>
    <div id="status">Getting the forts ready&hellip;</div>
    <div id="tip"></div>
@@ -362,7 +376,7 @@ canvas{position:relative;display:block;width:100%;height:100%;outline:0;backgrou
 </main>
 <div id="rotate"><div>&#x1F4F1;</div>Turn your phone upright to play</div>
 <script>
-const RELEASE={"version":"twelve-public-4","files":{"data":{"dxt":"h/dxt.5cb75def90bf.data","astc":"h/astc.ee61b220e8f7.data","default":"h/dxt.5cb75def90bf.data"},"loader":"h/loader.1cf9312e6f31.js","framework":"h/framework.03d070c798e4.js","code":"h/code.bc066ddd322d.wasm"},"mb":{"dxt":15.8,"astc":17.6},"music":{"army":{"m4a":"h/music-army.8598fdb7870d.m4a","webm":"h/music-army.b213b5014273.webm"},"dwarf":{"m4a":"h/music-dwarf.3ce143dc9c04.m4a","webm":"h/music-dwarf.51917f5108aa.webm"},"menu":{"m4a":"h/music-army.8598fdb7870d.m4a","webm":"h/music-army.b213b5014273.webm"}},"packs":{"dxt":{"robot":["h/robot-dxt.aee61b89dc4d.bundle",3452608,550245],"undead":["h/undead-dxt.99915bb3df1f.bundle",4605328,1082613],"dwarf":["h/dwarf-dxt.07394f4cdef6.bundle",6638000,1502288],"elf":["h/elf-dxt.084ef94d3d4c.bundle",5109424,2180747],"tusk":["h/tusk-dxt.50989c639eb3.bundle",5058912,2204227],"elemental":["h/elemental-dxt.9fa102197d0e.bundle",6498192,2160033],"army":["h/army-dxt.c69b094cbdc9.bundle",9647296,2223671],"alien":["h/alien-dxt.4783c5c7134b.bundle",5396688,2626662],"monster":["h/monster-dxt.09ddc519b890.bundle",6346720,2374914],"fight":["h/fight-dxt.065324767491.bundle",6182320,2373771],"dragon":["h/dragon-dxt.7c60e96fbcac.bundle",7314432,3414767],"pirate":["h/pirate-dxt.8116db249922.bundle",5676784,3250124],"steampunk":["h/steampunk-dxt.a876ef0c9817.bundle",7352400,4087066]},"astc":{"dwarf":["h/dwarf-astc.09b8a8c110f2.bundle",6638000,1503243],"robot":["h/robot-astc.aee61b89dc4d.bundle",3452608,550245],"elf":["h/elf-astc.3827c4392ea3.bundle",4971232,2397410],"undead":["h/undead-astc.8fd932a8130f.bundle",4532544,1225916],"army":["h/army-astc.cd00f058f7ff.bundle",9647296,2223699],"tusk":["h/tusk-astc.4f56b47ace29.bundle",4807856,2477052],"elemental":["h/elemental-astc.0cbe85253059.bundle",6207120,2503371],"fight":["h/fight-astc.fc7e756cd36d.bundle",6182320,2373322],"alien":["h/alien-astc.a63ab1d4454e.bundle",5185712,2959772],"pirate":["h/pirate-astc.a2482cd231f8.bundle",5296592,3813703],"monster":["h/monster-astc.ec9a163b343a.bundle",6264960,2443388],"dragon":["h/dragon-astc.46c23c698036.bundle",7006976,4002878],"steampunk":["h/steampunk-astc.b614c3342f5b.bundle",6988480,4583500]}}};
+const RELEASE={"version":"twelve-public-5","files":{"data":{"dxt":"h/dxt.80b2aadb1eb3.data","astc":"h/astc.fe0e912c9a57.data","default":"h/dxt.80b2aadb1eb3.data"},"loader":"h/loader.6273fdfbdd81.js","framework":"h/framework.a2971b5ac99a.js","code":"h/code.b5e1daa916c6.wasm"},"mb":{"dxt":15.9,"astc":17.6},"music":{"alien":{"m4a":"h/music-alien.e399bf0efed0.m4a","webm":"h/music-alien.3c7a8b5ad97a.webm"},"army":{"m4a":"h/music-army.8598fdb7870d.m4a","webm":"h/music-army.b213b5014273.webm"},"defeat":{"m4a":"h/music-defeat.f1bade55e7d7.m4a","webm":"h/music-defeat.15bc18013f14.webm"},"dragon":{"m4a":"h/music-dragon.b65a374ffefa.m4a","webm":"h/music-dragon.4146f0b3e567.webm"},"draw":{"m4a":"h/music-draw.c7936474847f.m4a","webm":"h/music-draw.51214ad4f846.webm"},"dwarf":{"m4a":"h/music-dwarf.3ce143dc9c04.m4a","webm":"h/music-dwarf.51917f5108aa.webm"},"elemental":{"m4a":"h/music-elemental.a52062ae2547.m4a","webm":"h/music-elemental.f7e50d794129.webm"},"elf":{"m4a":"h/music-elf.1ba393e9c5f2.m4a","webm":"h/music-elf.3f3356c502f7.webm"},"menu":{"m4a":"h/music-menu.3a2aa4b31894.m4a","webm":"h/music-menu.bd64c526eeb9.webm"},"monster":{"m4a":"h/music-monster.ee651aff0635.m4a","webm":"h/music-monster.012a9b182cbc.webm"},"pirate":{"m4a":"h/music-pirate.5388eaf6eaa9.m4a","webm":"h/music-pirate.70483e37049b.webm"},"robot":{"m4a":"h/music-robot.7ded8769dd83.m4a","webm":"h/music-robot.1d782c1ebb8b.webm"},"steampunk":{"m4a":"h/music-steampunk.5dc9dc5a7eca.m4a","webm":"h/music-steampunk.e37e5c1a3573.webm"},"sudden":{"m4a":"h/music-sudden.29f8e841c463.m4a","webm":"h/music-sudden.32bd8503ba5c.webm"},"tusk":{"m4a":"h/music-tusk.f01f0b043623.m4a","webm":"h/music-tusk.f65cf95fd314.webm"},"undead":{"m4a":"h/music-undead.f35d77593c1e.m4a","webm":"h/music-undead.d0b41c719a29.webm"},"victory":{"m4a":"h/music-victory.30f2414ad335.m4a","webm":"h/music-victory.dab3e93adc11.webm"}},"packs":{"dxt":{"undead":["h/undead-dxt.99915bb3df1f.bundle",4605328,1082613],"dwarf":["h/dwarf-dxt.07394f4cdef6.bundle",6638000,1502288],"elemental":["h/elemental-dxt.9fa102197d0e.bundle",6498192,2160033],"army":["h/army-dxt.c69b094cbdc9.bundle",9647296,2223671],"fight":["h/fight-dxt.065324767491.bundle",6182320,2373771],"robot":["h/robot-dxt.84fcd299745d.bundle",6802048,2728918],"pirate":["h/pirate-dxt.8116db249922.bundle",5676784,3250124],"elf":["h/elf-dxt.b5cce6db379e.bundle",6833392,3249523],"steampunk":["h/steampunk-dxt.1b400bc64843.bundle",7217200,3487084],"monster":["h/monster-dxt.f8f8891fc0c9.bundle",7101520,3495368],"alien":["h/alien-dxt.5fb764558038.bundle",7246752,3484015],"tusk":["h/tusk-dxt.fd03c4ac5b5a.bundle",8230736,4330398],"dragon":["h/dragon-dxt.918a205e3c7c.bundle",9931824,4565019]},"astc":{"dwarf":["h/dwarf-astc.09b8a8c110f2.bundle",6638000,1503243],"undead":["h/undead-astc.8fd932a8130f.bundle",4532544,1225916],"elemental":["h/elemental-astc.0cbe85253059.bundle",6207120,2503371],"robot":["h/robot-astc.27226dcd56c6.bundle",6438128,3460908],"army":["h/army-astc.cd00f058f7ff.bundle",9647296,2223699],"elf":["h/elf-astc.d269dfa21980.bundle",6469472,3805219],"fight":["h/fight-astc.fc7e756cd36d.bundle",6182320,2373322],"pirate":["h/pirate-astc.a2482cd231f8.bundle",5296592,3813703],"monster":["h/monster-astc.2453f3dc7ff5.bundle",6737600,4053073],"steampunk":["h/steampunk-astc.270910f20464.bundle",6853280,4066558],"alien":["h/alien-astc.1474e9756abd.bundle",6866480,4120120],"tusk":["h/tusk-astc.00d1c1aef8b2.bundle",7777680,4898544],"dragon":["h/dragon-astc.06c6fa74f967.bundle",9478800,5516207]}}};
 const $=s=>document.querySelector(s);
 const status=t=>$('#status').textContent=t;
 function fail(text,detail){
@@ -411,20 +425,71 @@ if(!probe){
   // Phones: one tap goes full screen (portrait lock where allowed) and unlocks sound; desktop starts at once.
   if(coarse){
    for(const id of['#bar','#status','#tip'])$(id).style.display='none';
-   $('#go').style.display='block';
+   $('#go').style.display='block';ff3dScreen.homeTip();
   }else start();
  }).catch(e=>fail(/memory|OOM|allocat/i.test(String(e))?'Your device ran out of memory loading the game. Close other tabs or apps and try again.':'The game could not start.',e&&e.stack||e));
  document.body.appendChild(s);
 }
+// Full screen on phones and tablets (Justin, 24 Dec): on by default from the first tap, with a switch in the pause menu.
+//   The switch turned off: remembered on this phone. Left by the back gesture: off until the switch or the next visit.
+//   Ended because the player changed app or the phone locked: not their choice, so the next tap brings it back.
+// The game asks through Assets/Plugins/WebGL/FullScreen.jslib. state(): 0 not possible here, 1 off, 2 on.
+window.ff3dScreen=(()=>{
+ const el=document.documentElement,ask=el.requestFullscreen||el.webkitRequestFullscreen,leave=document.exitFullscreen||document.webkitExitFullscreen;
+ const allowed=document.fullscreenEnabled??document.webkitFullscreenEnabled;
+ // Opened from the home screen there is no browser bar to hide. Read once: full screen itself also matches later.
+ const app=navigator.standalone===true||matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches;
+ const phone=matchMedia('(pointer:coarse)').matches,can=phone&&!app&&!!(ask&&leave&&allowed);
+ const keep={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+ const OFF='ff3d.fullscreen.off',TIP='ff3d.hometip';
+ let want=can&&!keep.get(OFF),busy=false,asked=-1e9,refused=0,switched=-1e9,byButton=false;
+ const on=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+ async function enter(){
+  if(!want||busy||on())return;
+  busy=true;asked=performance.now();
+  // A browser that never answers must not block later tries.
+  const free=setTimeout(()=>busy=false,3000);
+  try{await ask.call(el,{navigationUI:'hide'});refused=0;try{await screen.orientation.lock('portrait')}catch(e){}}
+  catch(e){refused++}
+  clearTimeout(free);busy=false;
+ }
+ // Every later tap in the game, as the finger lifts (browsers refuse earlier), while full screen is wanted but not on.
+ addEventListener('pointerup',()=>{if(window.ff3d.started&&refused<3)enter()},{capture:true,passive:true});
+ document.addEventListener('visibilitychange',()=>switched=performance.now());
+ function changed(){
+  window.dispatchEvent(new Event('resize'));
+  if(on()||byButton){byButton=false;return}
+  // Leaving may be reported just before the app is hidden, or only when the player comes back, so look again shortly.
+  const at=performance.now();want=false;
+  setTimeout(()=>{if(!on()&&!keep.get(OFF)&&(document.hidden||switched>at-1000)){want=can;refused=0}},800);
+ }
+ document.addEventListener('fullscreenchange',changed);
+ if(!('onfullscreenchange'in document))document.addEventListener('webkitfullscreenchange',changed);
+ return{
+  enter,
+  state:()=>can?on()?2:1:0,
+  toggle(){
+   if(!can)return;
+   // The same tap may just have brought full screen back by itself; that must not switch it straight off again.
+   if(performance.now()-asked<700)return;
+   if(on()){want=false;byButton=true;keep.set(OFF,'1');try{Promise.resolve(leave.call(document)).catch(()=>{byButton=false})}catch(e){byButton=false}}
+   else{want=true;refused=0;keep.set(OFF,null);enter()}
+  },
+  // Where the browser cannot do it (iPhone), one small line under "Tap to play", shown on one visit only.
+  homeTip(){
+   if(!phone||app||can||keep.get(TIP))return;
+   keep.set(TIP,'1');
+   const box=$('#home');box.style.display='block';
+   box.textContent=/iPhone|iPod/.test(navigator.userAgent)?'For full screen: tap Share, then Add to Home Screen.':'For full screen: add this page to your home screen.';
+  }
+ };
+})();
 // Android's edge swipe must not end a match while a child pulls a fling: one back only uses up the extra step
 // (two backs with no touch between still leave). From the menus and loading screen sessions.
 function guardBack(){if(matchMedia('(pointer:coarse)').matches&&window.ff3d.started&&!history.state?.play)history.pushState({play:1},'')}
 addEventListener('pointerdown',guardBack,{capture:true,passive:true});
 function start(){$('#load')?.remove();$('#field').focus();window.ff3d.started=true;guardBack()}
-$('#go').addEventListener('click',async()=>{
- try{if(document.fullscreenEnabled)await document.documentElement.requestFullscreen({navigationUI:'hide'});await screen.orientation?.lock?.('portrait')}catch(e){}
- start();
-});
+$('#go').addEventListener('click',()=>{ff3dScreen.enter();start()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){$('#field').focus();window.dispatchEvent(new Event('resize'))}});
 </script>
 </body>
