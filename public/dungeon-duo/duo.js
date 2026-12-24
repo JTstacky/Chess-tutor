@@ -55,15 +55,41 @@ let power,speed,spell,burst,linked=false,spawn,budget,total,notice='',noticeTime
 let choices=[],selection=0,ready=[false,false],buttons=[],hover=null;
 const keys=new Set(),sticks=[null,null];
 const active=()=>mode==='fight'||mode==='trace';
+const wide=document.getElementById('wide'),hint=document.getElementById('hint');
+const full=()=>document.fullscreenElement||document.webkitFullscreenElement;
+let autoWide=true,pendingTap,hintTimer,changing=false;
+function displayChanged(){
+  wide.textContent=full()?'Exit fullscreen':'Fullscreen + landscape';
+  if(!full())try{window.screen.orientation?.unlock?.()}catch{}
+  if(typeof resize==='function')requestAnimationFrame(resize)
+}
+async function toggleWide(){
+  if(changing)return;
+  autoWide=false;changing=true;hint.hidden=true;
+  try{
+    if(full()){
+      await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+    }else{
+      const root=document.documentElement;
+      await (root.requestFullscreen||root.webkitRequestFullscreen).call(root);
+      try{await window.screen.orientation?.lock?.('landscape')}catch{}
+    }
+  }catch{
+    hint.textContent=innerWidth/innerHeight>1.1?'Fullscreen unavailable in this browser.':'Turn your device sideways to play.';
+    hint.hidden=false;clearTimeout(hintTimer);hintTimer=setTimeout(()=>hint.hidden=true,3600)
+  }finally{changing=false}
+}
+wide.onclick=()=>{wide.blur();toggleWide()};
+for(const name of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(name,displayChanged);
 function clearInput(){
-  keys.clear();
+  keys.clear();pendingTap=null;
   for(const s of sticks)if(s&&canvas.hasPointerCapture(s.id))canvas.releasePointerCapture(s.id);
   sticks.fill(null);hover=null;
 }
-function screen(next){clearInput();mode=next;age=0;buttons=[]}
+function showScene(next){clearInput();mode=next;age=0;buttons=[]}
 function pause(){
-  if(active()){previous=mode;screen('pause')}
-  else if(mode==='pause')screen(previous);
+  if(active()){previous=mode;showScene('pause')}
+  else if(mode==='pause')showScene(previous);
 }
 function blurGame(){clearInput();if(active())pause()}
 window.addEventListener('blur',blurGame);
@@ -79,7 +105,13 @@ function hitButton(p){
 canvas.onpointerdown=e=>{
   e.preventDefault();unlock();
   const p=point(e),b=hitButton(p);
-  if(b){tone(580,.08);b.act();return}
+  if(b){
+    // Touch provides browser activation on release. Keep stick input immediate.
+    if(b.act===toggleWide||b.act===start){
+      canvas.setPointerCapture(e.pointerId);pendingTap={id:e.pointerId,button:b};return
+    }
+    tone(580,.08);b.act();return
+  }
   const i=+(p.x>=W/2);
   if(active()&&!sticks[i]){
     canvas.setPointerCapture(e.pointerId);
@@ -96,6 +128,10 @@ canvas.onpointermove=e=>{
   }
 };
 canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+  if(pendingTap?.id===e.pointerId){
+    const b=pendingTap.button;pendingTap=null;
+    if(e.type==='pointerup'&&hitButton(point(e))?.act===b.act){b.act();tone(580,.08)}
+  }
   const i=sticks.findIndex(s=>s?.id===e.pointerId);
   if(i>=0)sticks[i]=null;
 };
@@ -112,10 +148,11 @@ window.onkeydown=e=>{
   const k=e.code;
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Enter'].includes(k))e.preventDefault();
   if(e.repeat)return;
+  if(k==='KeyF')return toggleWide();
   unlock();keys.add(k);
   if(k==='KeyM')return mute();
   if(k==='Escape'||k==='KeyP'){
-    if(mode==='help')screen('pick');else pause();return
+    if(mode==='help')showScene('pick');else pause();return
   }
   const enter=k==='Enter'||k==='Space', i=+k.startsWith('Arrow');
   const delta=['KeyA','ArrowLeft'].includes(k)?-1:['KeyD','ArrowRight'].includes(k)?1:0;
@@ -128,6 +165,7 @@ window.onkeydown=e=>{
   else if(k==='KeyR'&&['win','lose','pause'].includes(mode))start();
 };
 function start(){
+  if(autoWide&&mode==='pick'&&!full())toggleWide();
   room=loot=spell=0;power=speed=1;
   players=data.picks.map((type,i)=>({type,i,hp:heroes[type][3],maxHP:heroes[type][3],face:i?-1:1,
     hurt:0,step:0,rev:0,swing:0,cd:0,aim:0}));
@@ -142,7 +180,7 @@ function resetField(){
 }
 function position(p,x,y){p.x=x;p.y=y;p.walk=false}
 function enterRoom(){
-  resetField();screen('fight');
+  resetField();showScene('fight');
   data.best=max(data.best,room+1);save();
   players.forEach((p,i)=>{
     position(p,W/2+(i?42:-42),H*(room===4?.74:.59));
@@ -160,7 +198,7 @@ function enterRoom(){
   chime();
 }
 function end(result){
-  screen(result);fx=[];
+  showScene(result);fx=[];
   if(result==='win'){data.wins++;chime();spray(W/2,H/2,gold,80,245)}
   else [392,330,262].forEach((n,i)=>tone(n,.35,.18*i));
   save()
@@ -172,7 +210,7 @@ const gifts=[
   ['Starlight','More star magic',()=>spell++,'#c68aff']
 ];
 function upgrade(){
-  screen('upgrade');selection=1;ready.fill(false);
+  showScene('upgrade');selection=1;ready.fill(false);
   choices=gifts.filter((_,i)=>i!==[1,3,0,2][room]);chime()
 }
 function spray(x,y,color,n=10,s=85){
@@ -582,7 +620,7 @@ function makeTrail(i){
 }
 let reward=0;
 function trace(){
-  resetField();screen('trace');reward=0;
+  resetField();showScene('trace');reward=0;
   trails=[makeTrail(0),makeTrail(1)];
   players.forEach((p,i)=>{
     const a=trails[i].pts[0];position(p,a.x,a.y);p.hp=max(p.hp,p.maxHP/2);p.hurt=p.swing=p.guard=p.flinch=p.flare=0

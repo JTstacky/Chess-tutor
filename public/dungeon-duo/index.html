@@ -14,12 +14,15 @@ main{position:fixed;inset:env(safe-area-inset-top) env(safe-area-inset-right) en
 canvas{display:block}
 aside{display:none;position:fixed;inset:0;background:radial-gradient(circle,#314266,#101427);color:#ffda61;font:900 26px system-ui;text-align:center;align-content:center}
 small{display:block;color:#fff;font-size:17px;margin-top:12px}
+aside button{margin:24px auto 0;padding:14px 22px;font:800 18px system-ui;color:#281633;background:linear-gradient(#fff2a6,#ffb52b);border:2px solid #ffdf75;border-radius:16px;box-shadow:0 5px #97431b}
+#hint{position:fixed;bottom:12%;left:50%;transform:translateX(-50%);background:#151128ef;color:white;font:bold 15px system-ui;border-radius:12px;padding:10px 18px;text-align:center;pointer-events:none}
 @media(max-aspect-ratio: 11/10){aside{display:grid}}
 </style>
 </head>
 <body><main><canvas aria-label="Dungeon Duo. Choose heroes with A and D and left and right arrows. Enter to start. WASD and arrows to move. Escape to pause."></canvas></main>
-<aside>Dungeon Duo<small>Turn your screen sideways<br>to play together</small></aside>
-<script src="duo.js?v=727f291"></script>
+<aside>Dungeon Duo<button id="wide">Fullscreen + landscape</button><small>Or turn your screen sideways<br>to play together</small></aside>
+<div id="hint" role="status" hidden></div>
+<script src="duo.js?v=wide2412"></script>
 <script src="art.js?v=ember2412"></script>
-<script src="view.js?v=ember2412"></script>
+<script src="view.js?v=wide2412"></script>
 </body></html>

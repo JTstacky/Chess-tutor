@@ -71,7 +71,12 @@ function utility(x,y,kind,act){
   const on=tap(x,y,51,54,act);
   oval(x,y,22,22,grad(y-21,42,'#634469','#1c162c'),ink,4);
   oval(x,y,20,20,null,on?white:'#bc864c',2);
-  icon(kind==='sound'?12:kind==='pause'?13:14,x,y,33);
+  if(kind==='wide'){
+    for(const i of [-1,1])for(const j of [-1,1]){
+      at(x,y,i,0,j);
+      poly(full()?[4,12,4,4,12,4]:[4,12,12,12,12,4],null,gold,3);pop()
+    }
+  }else icon(kind==='sound'?12:kind==='pause'?13:14,x,y,33);
   if(kind==='sound'&&data.mute){
     poly([x-13,y+13,x+13,y-13],null,ink,6);
     poly([x-13,y+13,x+13,y-13],null,'#ff6870',3)
@@ -93,10 +98,11 @@ function title(x,y){
 function pickScreen(){
   scene(true);
   const x=W/2,m=H/2,gap=min(224,W*.24),w=2*gap-20;
-  at(x,60+(H-540)*.19,min(1,W/937));title(0,0);pop();
+  at(x,60+(H-540)*.19,min(1,(W-352)/548));title(0,0);pop();
   panel(77,37,123,37,'#bb884a','#231b32',13);gem(40,37,1.1);
   label(data.gems,90,37,19,white,null,0,76);
-  utility(W-39,37,'sound',mute);utility(W-93,37,'help',()=>screen('help'));
+  utility(W-39,37,'sound',mute);utility(W-93,37,'help',()=>showScene('help'));
+  utility(W-147,37,'wide',toggleWide);
   label('CHOOSE YOUR HEROES',x,m-153,17,'#fff5ce',ink,4);
   for(let i=0;i<2;i++){
     const a=x+(i?gap:-gap),y=m+10,t=data.picks[i],color=colors[i],h=heroes[t];
@@ -159,17 +165,22 @@ function hud(){
       }else star(z-15,13,10,gold);
     }
   }
-  label(mode==='trace'?'Twin trails':(room+1)+' / 5   '+rooms[room],m,18,19,white,ink,3,min(249,offset*2-60));
+  const width=offset*2-114;
+  at(-27,0);
+  label(mode==='trace'?'Twin trails':(room+1)+' / 5   '+rooms[room],m,18,19,white,ink,3,min(249,width));
   if(mode==='fight'&&room===4){
-    const w=min(216,offset*2-65),boss=foes.find(e=>e.type===3);
+    const w=min(216,width),boss=foes.find(e=>e.type===3);
     meter(m,43,w,14,boss?boss.hp/boss.maxHP:0,'#fc5868');
     if(boss)for(let j=boss.stage;j<2;j++)icon(j?7:0,m+w*(j?-.15:.2),43,24)
   }
   else{
-    gem(m-66,43,.89);label(loot,m-27,43,17,gold);
-    if(mode==='fight')meter(m+43,43,89,11,1-(budget+foes.length)/total,gold);
-    else label('+25',m+39,43,16,gold)
+    const dx=min(66,width/2-16);
+    gem(m-dx,43,.89);label(loot,m-dx+36,43,17,gold);
+    if(mode==='fight')meter(m+32,43,2*dx-44,11,1-(budget+foes.length)/total,gold);
+    else label('+25',m+32,43,16,gold)
   }
+  pop();
+  utility(m+offset-54,31,'wide',toggleWide);
   utility(m+offset,31,'pause',pause);utility(m-offset,31,'sound',mute)
 }
 function trailArt(t,i){
@@ -408,14 +419,14 @@ function overlay(){
       label(['Heal nearby allies','Slow enemies','Mark for +35% damage','Hide friends from hits'][i],a+10,b+11,14)
     }
     label('Best room  '+data.best+'/5     •     Victories  '+data.wins,x,y+141,18,'#9ee8ff');
-    button(x,y+190,220,47,'Got it',()=>screen('pick'));return
+    button(x,y+190,220,47,'Got it',()=>showScene('pick'));return
   }
   if(mode==='pause'){
     panel(x,y,440,388);label('Paused',x,y-132,40,white,ink,6);
     button(x,y-48,300,54,'Resume',pause);
     button(x,y+32,300,54,'Restart',start,colors[0]);
-    button(x,y+112,300,54,'Choose heroes',()=>screen('pick'),colors[1]);
-    utility(W-39,37,'sound',mute);return
+    button(x,y+112,300,54,'Choose heroes',()=>showScene('pick'),colors[1]);
+    utility(W-39,37,'sound',mute);utility(W-93,37,'wide',toggleWide);return
   }
   const won=mode==='win';
   if(won)rays(x,y-58);
@@ -429,7 +440,7 @@ function overlay(){
   label(won?'All five rooms cleared together!':'You reached room '+(room+1)+' of 5',x,y+22,24,white,ink,6);
   label(loot+(loot===1?' gem':' gems')+' earned    •    '+data.wins+(data.wins===1?' victory':' victories'),x,y+65,20,gold,ink);
   button(x,y+131,292,56,won?'Play again':'Try again',start);
-  button(x,y+207,292,50,'Choose heroes',()=>screen('pick'),colors[0],21)
+  button(x,y+207,292,50,'Choose heroes',()=>showScene('pick'),colors[0],21)
 }
 function draw(){
   buttons=[];
