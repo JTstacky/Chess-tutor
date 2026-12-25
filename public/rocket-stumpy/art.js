@@ -182,8 +182,176 @@ function Studio(canvas) {
     end();
     end();
   }
-  function sky(distance,t) {
-    rect(0,0,W,H,gradient(0,ground,"#41bbff","#72e1f5","#fff7c1"));
+  // Each stop has its own skyline, toy landmarks, foreground and track.
+  // The opening meadow retains its original windmills.
+  const palettes=[
+    ["#41bbff","#72e1f5","#fff7c1","#3bb845","#8adf35","#e6fc60"],
+    ["#f57988","#ffb977","#ffebaf","#d45051","#ff9053","#ffe08c"],
+    ["#242260","#585cca","#fc9fc5","#405bbd","#65bdf8","#a0fff7"],
+    ["#267dbb","#7be2dc","#ffe8d8","#4ca8cb","#a6e6fc","#ffffff"],
+    ["#2bcfc9","#428ccb","#37529c","#cc4d80","#ff91a2","#ffebbe"]
+  ];
+  function balloon(x,y,z,color) {
+    start(x,y,z);
+    for(const a of [-1,1]) line(a*17,38,a*9,62,"#995977",3);
+    box(-13,57,26,18,5,"#b45747","#8f5059",3);
+    box(-16,55,32,7,3,"#ffdb75");
+    draw("M-11 46C-16 30-46 21-46-12C-46-68 46-68 46-12C46 21 16 30 11 46Z",color,"#aa5771",3);
+    draw("M-5 46C-9 24-35-27-6-53Q0-56 6-53C35-27 9 24 5 46Z","#fff1b4",null);
+    draw("M-44-8Q0 18 44-8L42 1Q0 26-42 1Z","#fa835a",null);
+    star(0,6,11,cream);
+    oval(-28,-26,5,10,"#ffffff8f");
+    end();
+  }
+  function planet(x,y,z) {
+    start(x,y,z,z,-.27);
+    oval(0,0,120,24,null,"#fcbb99",9);
+    dot(0,0,66,gradient(-65,65,"#fff3ab","#ff9f6e","#be609b"));
+    draw("M-61-19Q-8 3 61-19M-52 34Q-9 50 52 34",null,"#ffdb97",9);
+    dot(-32,-32,9,"#fff5b9");
+    draw("M-120 0C-120 32 120 32 120 0",null,"#ffe491",10);
+    star(80,23,12,cream);
+    end();
+  }
+  function sub(x,y,z) {
+    start(x,y,z);
+    draw("M-7-24V-44Q-7-50 0-50H11",null,"#305a92",10);
+    box(7,-57,10,14,4,"#ffd968");
+    draw("M-46-7L-67-22V22L-46 7Z","#f69371","#346995",4);
+    box(-51,-31,110,62,31,"#ffca56","#346995",4);
+    draw("M-36 19H42",null,"#ee854f",8);
+    for(const dx of [-22,15]) {
+      dot(dx,-4,15,"#53bdd9","#346995",5);
+      dot(dx-4,-9,5,"#d1ffff");
+    }
+    for(const [dx,dy,r] of [[-75,-16,6],[-90,-32,9],[-73,-51,4]]) dot(dx,dy,r,null,"#c0ffff",3);
+    end();
+  }
+  function skyline(zone,d,t) {
+    if(!zone) {meadow(d,t);return;}
+    if(zone===1) {
+      dot(W*.76,ground*.48,90,"#fff7bc");
+      repeat(620,d*.09,(x)=>{
+        cloud(x,ground*.4,.55,"#ffd7a3");
+        cloud(x+305,ground*.63,.94,"#ffdaa9");
+      });
+      repeat(800,d*.21,(x,i)=>{
+        balloon(x+95,ground*.38+17*sin(t+i),.83,"#ed526c");
+        balloon(x+377,ground*.55+12*sin(t+i*3),.47,"#58c6cc");
+      });
+    } else if(zone===2) {
+      repeat(222,d*.05,(x,i)=>{
+        for(let j=0;j<8;j++) {
+          const y=ground*(.4+.31*sin(i*12+j*2.2));
+          star(x+j*28,y,2+j%4,"#fffbe7");
+        }
+      });
+      repeat(712,d*.15,(x,i)=>{
+        const y=ground*(.42+.12*sin(i*2));
+        dot(x,y,32,"#abafff");
+        dot(x-9,y-8,10,"#8a85e7");
+        dot(x+11,y+10,6,"#8a85e7");
+        star(x+53,y-29,10,cream);
+      });
+      planet(W*.76,ground*.41,.93);
+    } else if(zone===3) {
+      repeat(345,d*.08,(x,i)=>{
+        start(x,ground,1,1+.15*sin(i*8));
+        draw("M-238 0L-15-290Q0-312 15-290L238 0Z","#82c4de",null);
+        draw("M0-301L58-142L66-172L174 0H238L14-290Z","#65aece",null);
+        draw("M-91-191L-15-290Q0-312 15-290L92-190L31-215L4-174L-20-218Z","#fffdf9",null);
+        end();
+      });
+      repeat(139,d*.22,(x,i)=>{
+        for(let j=0;j<4;j++) dot(x+j*32,(i*i*73+j*127+t*34)%ground,2+j%3,"#ffffffaa");
+      });
+    } else {
+      repeat(282,d*.09,(x)=>{
+        start(x,0,1,ground/500);
+        draw("M0 0H75L-104 452H-245Z","#ccffff25",null);
+        draw("M85 0H100L-55 393H-89Z","#ccffff25",null);
+        end();
+      });
+      repeat(660,d*.18,(x,i)=>{
+        sub(x+92,ground*.42+15*sin(t+i),.76);
+        for(let j=0;j<5;j++) {
+          start(x+312+j*38,ground*.48+sin(t+j*4)*23,.65);
+          draw("M-14 0L-29-12V12ZM-14 0Q0-21 20 0Q0 21-14 0Z","#7eece4",null);
+          dot(9,-1,2,"#386392");
+          end();
+        }
+      });
+    }
+    const [far,near,front]=[[],["#ed906b","#d57260","#ac5961"],
+      ["#777aca","#5757a6","#343979"],["#a0dfed","#6fbacc","#338cac"],
+      ["#4574b0","#32599a","#234480"]][zone];
+    repeat(230,d*.27,(x,i)=>{
+      const h=110+50*sin(i*5);
+      if(zone===2) {
+        for(let j=0;j<4;j++) {
+          const y=ground-h-33*sin(j*8+i);
+          box(x+j*58,y,55,231,10,far);
+          for(let k=0;k<3;k++) box(x+j*58+8,y+15+k*21,35,7,3,"#b7c6ff");
+        }
+      } else oval(x,ground+45,170,h+45,far);
+    });
+    repeat(140,d*.43,(x,i)=>{
+      const y=ground-55-22*sin(i*8);
+      oval(x,y+99,158,112,near);
+      start(x,y,1+.18*cos(i),1+.24*sin(i*7));
+      if(zone===1) {
+        draw("M0 0V-63M0-21Q-26-17-26-43M0-34Q23-30 23-55",null,front,15);
+        dot(1,-72,7,"#ffde75");
+      } else if(zone===3) {
+        for(let j=0;j<3;j++) {
+          start(0,-j*30,1-j*.18);
+          draw("M-46 0L0-74L46 0Z",front,null);
+          draw("M-33-21L0-74L33-21Q0-32-33-21Z","#f5feff",null);
+          end();
+        }
+      } else if(zone===4) {
+        draw("M0 4Q-9-40 6-79M-1-18Q28-27 27-48M-2-32Q-31-36-27-66",null,"#8582cd",13);
+        for(const [dx,dy] of [[6,-78],[27,-48],[-27,-66]])dot(dx,dy,7,"#f7a4cb");
+      } else {
+        draw("M-33 13L-16-65L8-79L24-14L47-37L56 13Z",front,null);
+        draw("M-16-65L8-79L-1-21Z","#9795f1",null);
+      }
+      end();
+    });
+    repeat(112,d*.6,(x,i)=>{
+      oval(x,ground+27,93,59+14*sin(i),front);
+      dot(x,ground-12,5,near);
+      dot(x+14,ground-18,3,near);
+    });
+  }
+  function landscape(s,d,t) {
+    const z=s.stage%palettes.length, age=s.time-s.stageStart;
+    const mix=!s.stage || reduced ? 1 : Math.min(1,age/1.2);
+    const prev=(z+palettes.length-1)%palettes.length;
+    const skyFor=i=>gradient(0,ground,...palettes[i].slice(0,3));
+    if(mix<1) rect(0,0,W,H,skyFor(prev));
+    c.globalAlpha=mix;
+    rect(0,0,W,H,skyFor(z));
+    c.globalAlpha=Math.abs(mix*2-1);
+    skyline(mix<.5 ? prev : z,d,t);
+    c.globalAlpha=1;
+    return mix<.5 ? prev : z;
+  }
+  function station(s) {
+    const age=s.time-s.stageStart;
+    if(!s.stage || age>2.05) return;
+    start(W/2,ground+Math.min(69,(H-ground)*.62));
+    c.globalAlpha=Math.min(1,age*4,(2.05-age)*4);
+    const name=s.stage+1+"   "+Runner.worlds[s.stage%palettes.length];
+    c.font="900 23px Arial, sans-serif";
+    c.textAlign="center"; c.textBaseline="middle";
+    const w=c.measureText(name).width/2;
+    box(-w-39,-22,2*w+78,44,22,ink,cream,3);
+    for(const dx of [-w-19,w+19])star(dx,0,10,gold);
+    c.fillStyle=cream; c.fillText(name,0,1);
+    end();
+  }
+  function meadow(distance,t) {
     const sunX = W*.82, sunY=H*.236;
     const sun = Math.min(53,W*.063);
     dot(sunX,sunY,sun*1.53,"#fff3a02b");
@@ -260,12 +428,13 @@ function Studio(canvas) {
     dot(0,-20,4,"#ff9724");
     end();
   }
-  function terrain(left,right,distance) {
+  function terrain(left,right,distance,zone) {
+    const [,,,edge,top,shine]=palettes[zone];
     if (right<0 || left>W) return;
     const l=Math.max(-30,left), r=Math.min(W+30,right);
     start(0,ground);
     c.beginPath(); c.rect(l, -70, r-l, H-ground+70); c.clip();
-    repeat(184,distance,(x,i)=>{
+    if(!zone) repeat(184,distance,(x,i)=>{
       if(x<left+18 || x>right-30) return;
       start(x,1,.9+.17*sin(i*4));
       draw("M-23 0L-30-17L-10-10L-12-28Q4-24 6-12L21-19L17 0Z","#75ce41","#20634a",3);
@@ -288,6 +457,7 @@ function Studio(canvas) {
         box(x+13,y+8,26,5,2,"#ffe49177");
       }
     }
+    if(zone) rect(l,0,r-l,H-ground,edge+"b8");
     rect(l,15,r-l,30,"#ac4c37a0");
     rect(l,0,r-l,34,"#194354");
     repeat(75,distance,(x,i)=>{
@@ -295,17 +465,17 @@ function Studio(canvas) {
       const len=15+9*sin(i*13.13);
       box(x-3,11,44,len+23,21,"#ac4c37a0");
       box(x-4,8,44,len+23,21,"#194354");
-      box(x,6,36,len+21,18,"#3bb845");
-      box(x+4,3,28,len+15,14,"#8adf35");
+      box(x,6,36,len+21,18,edge);
+      box(x+4,3,28,len+15,14,top);
     });
-    rect(l,0,r-l,30,"#3bb845");
-    rect(l,0,r-l,22,"#8adf35");
+    rect(l,0,r-l,30,edge);
+    rect(l,0,r-l,22,top);
     rect(l,-2,r-l,6,ink);
-    rect(l,4,r-l,6,"#e6fc60");
+    rect(l,4,r-l,6,shine);
     repeat(66,distance,(x,i)=>{
-      line(x+7,15,x+14,15,"#c0f841",5);
-      line(x+31,22,x+36,18,"#63c637",4);
-      line(x+41,22,x+46,18,"#63c637",4);
+      line(x+7,15,x+14,15,shine,5);
+      line(x+31,22,x+36,18,edge,4);
+      line(x+41,22,x+46,18,edge,4);
     });
     if(left>-15) rect(left,-2,5,H-ground,ink);
     if(right<W+15) rect(right-5,-2,5,H-ground,ink);
@@ -335,29 +505,40 @@ function Studio(canvas) {
     stripes(-2,-h+10,w+4,h-24,red);
     for (const x of [6,w-6]) dot(x,(-h-4)/2,2.6,ink);
   }
-  function mover(o,t,phase) {
-    const r = 23;
-    const y = -Runner.heightAt(o,t) + r;
-    oval(o.w/2,-3,o.w*.48,4,"#14254266");
-    start(o.w/2,y);
-    const w=Math.min(1.2,o.w/53);
-    start(0,0,w,1,phase);
+  function mover(o,t) {
+    const b=Runner.moverBody(o,t), x=b.x-o.x;
+    // Guide to the side, never a solid stem across the underpass.
+    start(x,0);
+    oval(0,-3,25-b.y*.045,4,"#14254266");
+    for(let y=b.min;y<=b.max;y+=13) dot(37,-y,2.5,cream,ink,1.5);
+    for(const y of [b.min,b.max]) line(31,-y,43,-y,ink,3);
+    start(37,-b.y,1,b.up ? 1 : -1);
+    draw("M-9 1L0-10L9 1H4V10H-4V1Z",gold,ink,3);
+    end();
+    if(o.under) {
+      for (const dx of [-22,0,22]) {
+        start(dx,15);
+        draw("M-5-6L2 0L-5 6",null,ink,7);
+        draw("M-5-6L2 0L-5 6",null,cream,3);
+        end();
+      }
+    }
+    // Leave the robot silhouette clear as it passes the instruction.
+    if (t<o.at-.28) caption(0,-b.max-b.radius-36,
+      o.under ? "RUN UNDER" : "JUMP!",o.under ? "#f9dcff" : cream);
+    start(0,-b.y,b.radius/24);
+    start(0,0,1,1,reduced ? 0 : t*1.8);
     for (let i=0;i<8;i++) {
       c.rotate(tau/8);
-      draw("M-7-16L0-26L7-16Z","#ff9fe5",ink,3);
+      draw("M-7-14L0-23L7-14Z","#ffb6fa",ink,3);
     }
     end();
-    start(0,0,w,1);
-    dot(0,0,20,"#e63d96",ink,4);
-    draw("M-17-8Q-4-23 14-11",null,"#ff90e8",5);
-    draw("M-14 9Q0 20 13 9",null,"#90268e",5);
-    box(-19,-7,38,16,7,ink);
-    line(-11,-2,-5,2,cream,4);
-    line(11,-2,5,2,cream,4);
-    end();
-    start(0,-39);
-    draw("M-7 4L0-2L7 4",null,ink,6);
-    draw("M-7 4L0-2L7 4",null,"#ff76bc",3);
+    dot(0,0,17,"#a742ec",ink,3);
+    draw("M-13-8Q-4-17 11-10",null,"#fb98ff",4);
+    draw("M-12 9Q0 18 12 9",null,"#662790",4);
+    box(-16,-7,32,15,7,ink);
+    line(-10,-2,-4,2,cream,4);
+    line(10,-2,4,2,cream,4);
     end();
     end();
   }
@@ -420,6 +601,55 @@ function Studio(canvas) {
       line(a,-h+10,b,-10,"#ffb638",7);
     }
     for(const x of [6,w-6]) for(const y of [-6,6-h]) dot(x,y,2.5,cream);
+  }
+  function train(o,t) {
+    const w=o.w;
+    line(15,-15,w-15,-15,ink,9);
+    for(let i=0;i<2;i++) {
+      const a=(w-10)/2;
+      start(i*(a+10),0);
+      box(0,-34,a,24,7,i ? "#1da7d5" : red,ink,4);
+      box(2,-41,a-4,10,4,i ? "#71f2f8" : gold,ink,3);
+      if(i===0) {
+        box(4,-30,a-8,13,5,ink);
+        for(const dx of [a*.34,a*.66])dot(dx,-24,3,cream);
+      } else star(a/2,-22,9,cream);
+      for(const dx of [10,a-10]) {
+        start(dx,-9,1,1,reduced ? 0 : -t*8);
+        dot(0,0,9,"#5d6084",ink,3);
+        dot(0,0,4,gold);
+        dot(4,0,2,cream);
+        end();
+      }
+      end();
+    }
+    if(t<o.at-.28) caption(w/2,-98,"JUMP!",cream);
+  }
+  function gate(o,t) {
+    const {bottom,top}=Runner.gate, w=o.w;
+    // A pale column of light connects the two pads without obscuring the runner.
+    rect(5,-top,w-10,top-bottom,"#abffff50");
+    for(const x of [7,w-7]) {
+      for(let y=bottom+9;y<top-8;y+=25) line(x,-y,x,-y-10,"#e5ffffcc",3);
+    }
+    // Two separate emitter pads with an open window between them.
+    for(const upper of [false,true]) {
+      start(0,upper ? -top : -bottom,1,upper ? -1 : 1);
+      const h=upper ? 43 : bottom;
+      box(2,0,w-4,h,9,"#db3a65",ink,4);
+      box(-3,0,w+6,13,6,"#ff8f47",ink,4);
+      line(3,5,w-3,5,"#fff391",4);
+      star(w/2,28,11,gold,ink,2);
+      if(!upper) stripes(0,44,w,h-44,red);
+      end();
+    }
+    for(let j=0;j<3;j++) {
+      start(w/2,-bottom-49-j*28);
+      draw("M-14 10L0-1L14 10",null,ink,8);
+      draw("M-14 10L0-1L14 10",null,cream,4);
+      end();
+    }
+    if(t<o.at-.28) caption(w/2,-bottom-172,"JUMP ONCE",cream);
   }
   function wheel(o,t) {
     start(o.w/2,-o.height/2,o.height/64,o.height/64,-t*4);
@@ -759,6 +989,15 @@ function Studio(canvas) {
     const puff=reduced ? 0 : compression*.10 - sin(Math.PI*pose.jump)*.09;
     const tilt=hurt ? -.26 : idle ? .055 : reduced ? .12 :
       mix(.14,.015-.085*pose.pitch,air)-thrust*.08;
+    // Collected stars light up a cosmetic comet tail, one colour at a time.
+    const tail=Math.min(3,Math.floor(s.stars/5));
+    for(let j=0;j<tail;j++) {
+      const x=hero-76-j*23, y=footY-57+(reduced ? 0 : 7*sin(t*7-j));
+      const color=[gold,"#69fff6","#ff96cf"][j];
+      line(x-15,y,x,y,color,4);
+      star(x,y,11-j,color,ink,2.5);
+      dot(x,y,2.5,cream);
+    }
     if (s.ground) oval(hero,ground+1,38*size,6,"#2024456b");
     if (s.shield) {
       dot(hero,footY-57,70,"#55ddff47","#0968b7",6);
@@ -841,7 +1080,7 @@ function Studio(canvas) {
     c.setTransform(scale,0,0,scale,0,0);
     c.lineCap=c.lineJoin="round";
     c.imageSmoothingQuality="high";
-    sky(reduced?0:s.x,t);
+    const zone=landscape(s,reduced?0:s.x,t);
     const offset=s.x-hero;
     let left=-10;
     for (const o of s.obstacles) {
@@ -849,10 +1088,10 @@ function Studio(canvas) {
       const x=o.x-offset;
       if(x>W+20) break;
       if(x+o.w<-20) continue;
-      terrain(left,x,offset);
+      terrain(left,x,offset,zone);
       left=x+o.w;
     }
-    terrain(left,W+10,offset);
+    terrain(left,W+10,offset,zone);
     if(mode!=="ready") goodies(s,offset,t);
     for (const o of s.obstacles) {
       const x=o.x-offset;
@@ -862,11 +1101,13 @@ function Studio(canvas) {
       start(x,ground);
       if(o.kind==="barrier") barrier(o,t);
       if(o.kind==="gap") chasm(o,t);
-      if(o.kind==="mover") mover(o,s.time,t*1.8);
+      if(o.kind==="mover") mover(o,s.time);
       if(o.kind==="overhead") overhead(o,t);
       if(o.kind==="cargo") cargo(o);
+      if(o.kind==="train") train(o,s.time);
+      if(o.kind==="gate") gate(o,s.time);
       if(o.kind==="wheel") wheel(o,t);
-      if(mode==="running" && o.kind!=="overhead" && o.at<=20 && o.at-s.time<.58 && s.time<o.at && !s.jumped) {
+      if(mode==="running" && o.kind!=="overhead" && o.kind!=="mover" && o.at<=20 && o.at-s.time<.58 && s.time<o.at && !s.jumped) {
         caption(o.w/2,-118,"JUMP!",cream);
       }
       end();
@@ -881,6 +1122,7 @@ function Studio(canvas) {
     if(mode==="ready") title();
     else if(mode!=="running") rect(0,0,W,H,"#24285442");
     else {
+      station(s);
       effect(s,anim);
       if (anim.award>0 && !anim.notice) caption(W/2,H*(s.power?.33:.24),anim.awardText,gold);
     }

@@ -126,9 +126,14 @@
     $("summary").textContent = run.score + " m  ·  Best " + best + " m";
     $("label").textContent = lost ? "Play again" : "Resume";
     const spikes=run.dead==="overhead";
-    $("how").textContent=spikes ? "Purple spikes" : how;
-    $("tip").textContent=spikes ? "Run under them!" : "Again to boost!";
-    $("status").textContent = headline + " " + $("summary").textContent + (spikes ? " Run under purple spikes." : "");
+    const flier=run.dead==="mover" && run.obstacles.find(o=>o.id===run.cleared);
+    const hint=spikes ? ["Purple spikes","Run under them!"] :
+      flier ? ["Spiky bot",flier.under ? "Run under it!" : "Jump over it!"] :
+      run.dead==="gate" ? ["Star gate","Jump once!"] :
+      run.dead==="train" ? ["Toy train","Jump over it!"] : null;
+    $("how").textContent=hint ? hint[0] : how;
+    $("tip").textContent=hint ? hint[1] : "Again to boost!";
+    $("status").textContent=headline+" "+$("summary").textContent+(hint ? " "+hint.join(". ") : "");
     action.focus({preventScroll:true});
     if (lost) lockedUntil = last + 350;
   }
@@ -158,6 +163,7 @@
       }
     }
     for (const e of run.events) {
+      if (e==="stage") $("status").textContent=Runner.worlds[run.stage%Runner.worlds.length];
       if (feedback[e]) {
         anim.notice=1;
         anim.message=feedback[e];
@@ -169,6 +175,11 @@
       if (e === "star") {
         $("stars").textContent = run.stars;
         burst(4,0,-run.y-68,true);
+        if(run.stars%5===0 && run.stars<=15) {
+          anim.award=1;
+          anim.awardText=run.stars===5 ? "Star trail!" : run.stars===10 ? "Twin trail!" : "Triple trail!";
+          $("status").textContent=anim.awardText;
+        }
       }
       if (e === "jump") { anim.jump=1; anim.land=0; burst(6,0,0); }
       if (e === "land") { anim.land=1; burst(9,0,-3); }
