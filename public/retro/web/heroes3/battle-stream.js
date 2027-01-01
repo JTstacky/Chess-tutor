@@ -52,7 +52,7 @@ export function createBattleStream({ canvas, stage, setup, game, send, getSeat, 
   const context = viewer.getContext('2d');
   let room = null, roomReceivedAt = 0, remoteSeat = -1, remoteColor = -1;
   let live = false, remoteActive = false, botEnabled = false, sending = false, lastFrame = 0;
-  let pointer = null, rightClick = false;
+  let pointer = null, rightClick = false, wasWatching = false;
   const local = () => getSeat();
   const holder = () => room?.holder === local();
   const watching = () => room?.viewer === local() && !holder() &&
@@ -70,7 +70,10 @@ export function createBattleStream({ canvas, stage, setup, game, send, getSeat, 
     const localControls = game.querySelector?.('#touch-bar');
     if (localControls) localControls.hidden = isWatching;
     if (isWatching) { setup.hidden = true; game.hidden = false; }
-    if (!isWatching && !getModule()) { setup.hidden = false; game.hidden = true; }
+    // Back to the setup screen only when a battle we were watching ends. Any other room update can
+    // arrive while this device's own turn is still loading (no module yet), and must leave the board up.
+    if (wasWatching && !isWatching && !getModule()) { setup.hidden = false; game.hidden = true; }
+    wasWatching = isWatching;
   }
   function grant(seat) {
     if (!room || !holder() || !live) return;
