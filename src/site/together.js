@@ -85,7 +85,7 @@ export function mountTogether({ bar }) {
       lead('Type the code that the host’s screen shows.'); const f = el('form', {}, box), i = el('input', { value: typed, maxLength: TABLETS ? 11 : 5, autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, placeholder: 'CODE', disabled: busy }, f); i.setAttribute('aria-label', 'Code');
       if (error) lead(error, 'lead wrong').setAttribute('role', 'alert'); const go = button(busy ? 'Joining…' : 'Join', null, 'main', f); go.type = 'submit'; go.disabled = busy;
       const tidy = () => { i.value = i.value.toUpperCase().replace(TABLETS ? /[^A-Z0-9]/g : /[^A-Z]/g, ''); return i.value; }; i.oninput = () => { if (CODE.test(tidy())) join(i.value); };
-      f.onsubmit = e => { e.preventDefault(); const t = tablet(tidy()); if (t) { toTablet = t; draw(); setTimeout(() => { location.href = t.url; }, 900); } else if (CODE.test(i.value)) join(i.value); else { error = 'A code is five letters, like BKFTM.'; draw(); } }; if (!busy) i.focus();
+      f.onsubmit = e => { e.preventDefault(); const t = tablet(tidy()); if (t) { toTablet = t; draw(); setTimeout(() => { location.href = t.url; }, 900); } else if (CODE.test(i.value)) join(i.value); else { error = TABLETS ? 'That isn’t a whole code. Type it just as the host’s screen shows it.' : 'A code is five letters, like BKFTM.'; draw(); } }; if (!busy) i.focus();
       el('br', {}, box); button('Back', () => show('start'), 'quiet');
     } else if (view === 'start') {
       if (busy) lead('Opening a room…'); else {
