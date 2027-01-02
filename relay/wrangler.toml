@@ -58,3 +58,16 @@ class_name = "ArcadeRoom"
 [[migrations]]
 tag = "v4-arcade-coop"
 new_sqlite_classes = ["ArcadeRoom"]
+
+# "Play together": one room per code, and one door per address that counts wrong codes (src/party.js).
+[[durable_objects.bindings]]
+name = "PARTY_ROOMS"
+class_name = "PartyRoom"
+
+[[durable_objects.bindings]]
+name = "PARTY_DOORS"
+class_name = "PartyDoor"
+
+[[migrations]]
+tag = "v5-party"
+new_sqlite_classes = ["PartyRoom", "PartyDoor"]
