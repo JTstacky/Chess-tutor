@@ -12,13 +12,15 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/src/site/site.css" />
+    <link rel="stylesheet" href="/src/site/together.css" />
   </head>
   <body>
     <header class="site-header">
-      <div class="logo">Teng<span>Games</span></div>
+      <div class="logo"><img src="/icons/wordmark.png" alt="Teng Games" width="172" height="64" /></div>
     </header>
     <main>
       <h1>Pick a game!</h1>
+      <div class="party-bar" id="party" hidden></div>
       <nav class="game-nav" aria-label="Game collections"><a href="#retro-classics">Retro classics ↓</a></nav>
       <div class="games">
         <a class="game-card chess" href="/chess/">
@@ -102,9 +104,9 @@
           <div class="play-row"><a class="play-btn" href="/escape-velocity/">EV ▶</a><a class="play-btn" href="/escape-velocity/?game=evo">Override ▶</a></div>
         </div>
         <a class="game-card beasts" href="/dungeon-duo/">
-          <div class="art" aria-hidden="true">&#9876;&#65039;</div>
+          <div class="art"><img class="icon" src="/icons/dungeon-duo.svg" alt="" width="96" height="96" decoding="async" /></div>
           <h2>Dungeon Duo</h2>
-          <p>Team up on one screen, trace paths together, and take on a dragon.</p>
+          <p>Team up on one screen or two, trace paths together, and take on a dragon.</p>
           <span class="play-btn">Play &#9654;</span>
         </a>
         <a class="game-card arcane" href="/rocket-stumpy/">
@@ -112,6 +114,41 @@
           <h2>Rocket Robot</h2>
           <p>Jump, fire your rocket, and see how far you can run.</p>
           <span class="play-btn">Play &#9654;</span>
+        </a>
+        <a class="game-card table" href="/monster-mugshots/">
+          <div class="art"><img class="icon" src="/icons/monster-mugshots.svg" alt="" width="96" height="96" decoding="async" /></div>
+          <span class="badge">New</span>
+          <h2>Monster Mugshots</h2>
+          <p>Describe your secret monster. Can they build it without looking?</p>
+          <span class="play-btn">Play ▶</span>
+        </a>
+        <a class="game-card table" href="/old-maid/">
+          <div class="art"><img class="icon" src="/icons/old-maid.svg" alt="" width="96" height="96" decoding="async" /></div>
+          <span class="badge">New</span>
+          <h2>Old Maid</h2>
+          <p>Find the pairs, and don’t be left with the Old Maid!</p>
+          <span class="play-btn">Play ▶</span>
+        </a>
+        <a class="game-card table" href="/snap/">
+          <div class="art"><img class="icon" src="/icons/snap.svg" alt="" width="96" height="96" decoding="async" /></div>
+          <span class="badge">New</span>
+          <h2>Snap</h2>
+          <p>Two cards the same? Be the first to press SNAP!</p>
+          <span class="play-btn">Play ▶</span>
+        </a>
+        <a class="game-card table" href="/memory-pairs/">
+          <div class="art"><img class="icon" src="/icons/memory-pairs.svg" alt="" width="96" height="96" decoding="async" /></div>
+          <span class="badge">New</span>
+          <h2>Memory Pairs</h2>
+          <p>Turn over two cards and find the pairs that match.</p>
+          <span class="play-btn">Play ▶</span>
+        </a>
+        <a class="game-card table" href="/sea-battle/">
+          <div class="art"><img class="icon" src="/icons/sea-battle.svg" alt="" width="96" height="96" decoding="async" /></div>
+          <span class="badge">New</span>
+          <h2>Sea Battle</h2>
+          <p>Hide your boats and find the other fleet.</p>
+          <span class="play-btn">Play ▶</span>
         </a>
         <div class="game-card soon">
           <div class="art"><img class="icon" src="/icons/soon.webp" alt="" width="96" height="96" decoding="async" /></div>
@@ -129,8 +166,9 @@
     <script type="module">
       import './src/site/retro-catalog.js';
       import { mountAccountChip, requireProfile } from '/src/site/auth.js';
+      import { mountTogether } from '/src/site/together.js';
       // Sign in and pick a profile first (the server-side gate is the real lock: Teng Games Accounts/docs/PROFILES.md).
-      if (requireProfile()) mountAccountChip(document.querySelector('.site-header'));
+      if (requireProfile()) { mountAccountChip(document.querySelector('.site-header')); mountTogether({ bar: document.getElementById('party') }); }
     </script>
   </body>
 </html>

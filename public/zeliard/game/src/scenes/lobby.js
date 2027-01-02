@@ -91,14 +91,16 @@ export class CoopLobby {
     this.say(`Room code: ${session.room}`, [
       this.transport === 'local' ? 'In another window of this browser, choose Co-op → Two windows on this PC → Join,' : 'Give this code to your friends. They choose Co-op → Join an online game',
       'and type the code. They can join at any time while you play.',
-      '', 'Press Enter to set out.',
+      '', window.TGLan?.linked() ? 'You all set out as soon as another player has picked a knight.' : 'Press Enter to set out.',
     ], () => this.start(pick));
+    if (window.TGLan?.linked()) { this.msg.onOk = null; session.on('join', () => { if (this.msg && !this.gone) { this.gone = true; this.start(pick); } }); }
     audio.sfx('menu_accept');
   }
 
   // ------------------------------------------------------------ join
   joinFlow() {
-    this.code = '';
+    this.code = (window.TGLan?.linked() && window.TGLan?.code('zeliard')) || '';   // in a room the host's code is known
+    if (this.code) { this.chooseGuest(); return; }
     this.menu = null;
     this.msg = null;
     this.typing = true;

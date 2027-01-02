@@ -23,7 +23,11 @@ export class TitleScene {
     image('art/ui/logo.png').then((i) => { this.logo = i; });
     this.showMain();
   }
-  enter() { audio.playMusic('lantern_overture'); }
+  enter() {
+    audio.playMusic('lantern_overture');
+    const both = window.TGLan?.linked() && window.TGLan?.zeliard();   // picked in a room: straight to choosing a knight
+    if (both) { this.started = true; this.showMain(); this.game.openCoop(this, both); }
+  }
 
   setMenu(m) { this.menu = m; }
 

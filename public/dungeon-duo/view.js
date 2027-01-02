@@ -5,6 +5,7 @@ function resize(){
   if(!ww||!hh||innerWidth/innerHeight<=1.1){blurGame();return}
   const oldW=W,oldH=H;
   W=round(clamp(540*ww/hh,800,1300));H=round(max(540,W*hh/ww));
+  if(window.duoNet&&duoNet.size)[W,H]=duoNet.size;
   const k=min(ww/W,hh/H);
   D=clamp(k*devicePixelRatio,1,1.85);
   canvas.style.width=W*k+'px';canvas.style.height=H*k+'px';
@@ -112,7 +113,7 @@ function pickScreen(){
     glow(px,y-28,139,i?'#ff879e92':'#63edffae');
     for(let j=0;j<10;j++)star(px+sin(j*15)*w*.195,y-30+cos(j*7)*57,3.5+sin(now*3+j)*2,color);
     box(a,y-129,154,34,12,grad(y-146,34,white,color,color),ink,3);
-    label('PLAYER '+(i+1),a,y-129,18,ink);
+    label(window.duoNet?(duoNet.me===i?'You':duoNet.names[i]):'PLAYER '+(i+1),a,y-129,18,ink,null,0,146);
     oval(px,y+41,w*.162,12,'#0d092ba1',color,2);
     hero(t,px,y+44+sin(now*3+i)*1.7,min(1.52,w/279));
     label(h[0],tx,y-78,32,white,ink,5,w*.47);
@@ -134,9 +135,9 @@ function pickScreen(){
       }
     }
   }
-  button(x,m+195,292,55,'Start adventure',start,gold,27);
-  label('Drag on your side to move   •   Attacks and skills are automatic',x,m+246,17,'#f8eac4',ink,4);
-  if(W>=920){
+  if(window.duoNet)button(x,m+195,292,55,duoNet.go(),duoNet.press,duoNet.color(),25);else button(x,m+195,292,55,'Start adventure',start,gold,27);
+  label(window.duoNet?duoNet.hint:'Drag on your side to move   •   Attacks and skills are automatic',x,m+246,17,'#f8eac4',ink,4);
+  if(W>=920&&!window.duoNet){
     label('W A S D',x-gap-56,m+194,16,colors[0],ink);
     label('Arrow keys',x+gap+56,m+194,16,colors[1],ink)
   }
@@ -148,7 +149,7 @@ function hud(){
   for(const p of players){
     const i=p.i,d=i?-1:1,x=i?W-128:128,col=colors[i],a=i?W-39:39;
     portrait(p.type,a,32,25,col,d);
-    label('P'+(i+1)+'  '+heroes[p.type][0],x,17,17,col);
+    label((window.duoNet?duoNet.names[i]:'P'+(i+1))+'  '+heroes[p.type][0],x,17,17,col,null,0,170);
     meter(x,42,113,16,p.hp/p.maxHP,'#5cdd80');heart(x-54*d,42,.75);
     const z=i?W-216:216;
     if(mode==='fight'){
@@ -340,7 +341,7 @@ function field(){
     if(s){
       oval(s.x,s.y,47,47,'#11122f80',colors[i],3);
       oval(s.x+s.dx,s.y+s.dy,23,23,colors[i]+'aa',white,2)
-    }else if(room===0&&age<6&&mode==='fight'){
+    }else if(room===0&&age<6&&mode==='fight'&&(!window.duoNet||duoNet.me===i)){
       oval(i?W-100:100,H-87,44,44,'#14193755',colors[i]+'aa',2);
       label('Drag',i?W-100:100,H-87,16,colors[i],ink)
     }
@@ -398,8 +399,8 @@ function upgradeScreen(){
   label('Both players confirm the same gift',x,y+122,19,white,ink);
   for(let i=0;i<2;i++){
     const a=x+(i?149:-149);
-    button(a,y+183,268,55,'P'+(i+1)+(ready[i]?'  Ready!':'  Confirm'),()=>confirmChoice(i),ready[i]?'#83fcab':colors[i]);
-    label(i?'←  →   choose     ↑   confirm':'A  D   choose     W   confirm',a,y+236,15,'#c5cee7',ink)
+    button(a,y+183,268,55,(window.duoNet?(duoNet.me===i?'':duoNet.names[i]+': '):'P'+(i+1))+(ready[i]?'  Ready!':window.duoNet&&duoNet.me!==i?'choosing…':'  Confirm'),()=>confirmChoice(i),ready[i]?'#83fcab':colors[i]);
+    if(!window.duoNet)label(i?'←  →   choose     ↑   confirm':'A  D   choose     W   confirm',a,y+236,15,'#c5cee7',ink)
   }
 }
 function overlay(){
@@ -424,7 +425,7 @@ function overlay(){
   if(mode==='pause'){
     panel(x,y,440,388);label('Paused',x,y-132,40,white,ink,6);
     button(x,y-48,300,54,'Resume',pause);
-    button(x,y+32,300,54,'Restart',start,colors[0]);
+    if(!window.duoNet||!duoNet.me)button(x,y+32,300,54,'Restart',start,colors[0]);
     button(x,y+112,300,54,'Choose heroes',()=>showScene('pick'),colors[1]);
     utility(W-39,37,'sound',mute);utility(W-93,37,'wide',toggleWide);return
   }

@@ -87,6 +87,7 @@ const online = createOnline({
   status(s) { $('online-status').textContent = s === 'reconnecting' ? 'Reconnecting…' : s === 'open' ? 'Connected' : s === 'failed' ? 'Connection failed' : 'Connecting…'; },
   lobby(o) { $('online-code').textContent = o.code || ''; $('online-status').textContent = o.peers === 2 ? 'Both players connected' : 'Share this code with a friend'; if (!o.isHost && o.code) { const u = new URL(location.href); u.searchParams.set('room', o.code); history.replaceState(null, '', u); } },
   stage(stage, o) {
+    if (window.TGLan?.linked()) { $('btn-rematch').hidden = !o.isHost; if (stage === 'pick' && o.isHost) o.cmd('mode', { m: gameMode }); }
     if (stage === 'pick') { game.state = 'pick'; ui.pick = { mode: 'online', race: o.pick?.race || [null, null], ready: o.pick?.ready || [false, false] }; show(null); resize(); }
     if (stage === 'play') { game.state = 'play'; ui.pick = null; ui.aims.clear(); show(o.cur?.phase === 'over' ? 'over' : null); resize(); }
   },

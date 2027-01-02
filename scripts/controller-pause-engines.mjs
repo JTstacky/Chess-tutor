@@ -22,6 +22,52 @@ ensure('public/zeliard/game/src/scenes/menus.js',"value: 'controller'", "      {
 ensure('public/zeliard/game/src/scenes/menus.js',"{ label: 'Settings', value: 'controller' }", "{ label: 'Controller settings', value: 'controller' }", "{ label: 'Settings', value: 'controller' }");
 ensure('public/zeliard/game/src/scenes/menus.js',"v === 'controller'", "    if (v === 'resume') this.close();", "    if (v === 'resume') this.close();\n    else if (v === 'controller') window.TGController?.openSettings();");
 ensure('public/escape-velocity/game/touch.js','window.TGController.openPause()', "def('pause', 'II', { fn: () => { this.app.paused = !this.app.paused; this.app.last = performance.now(); }, cls: 'small' });", "def('pause', 'II', { fn: () => { if (window.TGController) window.TGController.openPause(); else { this.app.paused = !this.app.paused; this.app.last = performance.now(); } }, cls: 'small' });");
+// Play together (public/tg-together.js): what a few games do differently while they are played in a room.
+ensure(`public/zeliard/game/src/scenes/lobby.js`, `TGLan?.code('zeliard')`, `  joinFlow() {
+    this.code = '';`, `  joinFlow() {
+    this.code = (window.TGLan?.linked() && window.TGLan?.code('zeliard')) || '';   // in a room the host's code is known
+    if (this.code) { this.chooseGuest(); return; }`);
+ensure(`public/zeliard/game/src/scenes/title.js`, `TGLan?.zeliard()`, `  enter() { audio.playMusic('lantern_overture'); }`, `  enter() {
+    audio.playMusic('lantern_overture');
+    const both = window.TGLan?.linked() && window.TGLan?.zeliard();   // picked in a room: straight to choosing a knight
+    if (both) { this.started = true; this.showMain(); this.game.openCoop(this, both); }
+  }`);
+ensure(`public/zeliard/game/src/scenes/lobby.js`, `You all set out`, `'', 'Press Enter to set out.',
+    ], () => this.start(pick));`, `'', window.TGLan?.linked() ? 'You all set out as soon as another player has picked a knight.' : 'Press Enter to set out.',
+    ], () => this.start(pick));
+    if (window.TGLan?.linked()) { this.msg.onOk = null; session.on('join', () => { if (this.msg && !this.gone) { this.gone = true; this.start(pick); } }); }`);
+ensure(`public/fling-forts/js/engine/server/validate.js`, `  mode: (m) =>`, `  rematch: (m) =>`, `  mode: (m) => keys(m, ['t', 'k', 'm']) && ['classic', 'frenzy', 'rapid', 'rich', 'turbo'].includes(m.m),
+  rematch: (m) =>`);
+ensure(`public/fling-forts/js/online-game.js`, `rulesOf, rng,`, `import { createGame, rng,`, `import { createGame, rulesOf, rng,`);
+ensure(`public/fling-forts/js/online-game.js`, `rules: this.rules })`, `createGame({ mode: 'online', seed: this.seed, races })`, `createGame({ mode: 'online', seed: this.seed, races, rules: this.rules })`);
+ensure(`public/fling-forts/js/online-game.js`, `this.led = true`, `    if (m.k === 'rematch') {`, `    if (m.k === 'mode') { if (p === 0) { this.rules = m.m; this.led = true; } return; }
+    if (m.k === 'rematch') {
+      if (this.led && p !== 0) return;`);
+ensure(`public/fling-forts/js/online-game.js`, `rulesOf(this.s).speed`, `for (let n = Math.max(1, Math.round(dt / DT)); n > 0; n--)`, `for (let n = Math.max(1, Math.round(dt / DT)) * rulesOf(this.s).speed; n > 0; n--)`);
+ensure(`public/fling-forts/js/online-game.js`, `game.rules = data.rules`, `    game.s = data.state;
+`, `    game.s = data.state; game.rules = data.rules || data.state?.rules; game.led = !!data.led;
+`);
+ensure(`public/fling-forts/js/online-game.js`, `led: this.led`, `return { v: 1, seed: this.seed,`, `return { v: 1, rules: this.rules, led: this.led, seed: this.seed,`);
+ensure(`public/fling-forts/js/main.js`, `o.cmd('mode'`, `    if (stage === 'pick') { game.state = 'pick';`, `    if (window.TGLan?.linked()) { $('btn-rematch').hidden = !o.isHost; if (stage === 'pick' && o.isHost) o.cmd('mode', { m: gameMode }); }
+    if (stage === 'pick') { game.state = 'pick';`);
+ensure(`public/dungeon-duo/index.html`, `net.js`, `<script src="view.js?v=wide2412"></script>`, `<script src="view.js?v=room1"></script>
+<script src="net.js"></script>`);
+ensure(`public/dungeon-duo/view.js`, `W=round(clamp(540*ww/hh,800,1300));H=round(max(540,W*hh/ww));
+  if(window.duoNet&&duoNet.size)[W,H]=duoNet.size;`, `  W=round(clamp(540*ww/hh,800,1300));H=round(max(540,W*hh/ww));`, `  W=round(clamp(540*ww/hh,800,1300));H=round(max(540,W*hh/ww));
+  if(window.duoNet&&duoNet.size)[W,H]=duoNet.size;`);
+ensure(`public/dungeon-duo/view.js`, `label(window.duoNet?(duoNet.me===i?'You':duoNet.names[i]):'PLAYER '+(i+1),a,y-129,18,ink,null,0,146);`, `label('PLAYER '+(i+1),a,y-129,18,ink);`, `label(window.duoNet?(duoNet.me===i?'You':duoNet.names[i]):'PLAYER '+(i+1),a,y-129,18,ink,null,0,146);`);
+ensure(`public/dungeon-duo/view.js`, `if(window.duoNet)button(x,m+195,292,55,duoNet.go(),duoNet.press,duoNet.color(),25);else button(x,m+195,292,55,'Start adventure',start,gold,27);`, `button(x,m+195,292,55,'Start adventure',start,gold,27);`, `if(window.duoNet)button(x,m+195,292,55,duoNet.go(),duoNet.press,duoNet.color(),25);else button(x,m+195,292,55,'Start adventure',start,gold,27);`);
+ensure(`public/dungeon-duo/view.js`, `label(window.duoNet?duoNet.hint:'Drag on your side to move   •   Attacks and skills are automatic',`, `label('Drag on your side to move   •   Attacks and skills are automatic',`, `label(window.duoNet?duoNet.hint:'Drag on your side to move   •   Attacks and skills are automatic',`);
+ensure(`public/dungeon-duo/view.js`, `label((window.duoNet?duoNet.names[i]:'P'+(i+1))+'  '+heroes[p.type][0],x,17,17,col,null,0,170);`, `label('P'+(i+1)+'  '+heroes[p.type][0],x,17,17,col);`, `label((window.duoNet?duoNet.names[i]:'P'+(i+1))+'  '+heroes[p.type][0],x,17,17,col,null,0,170);`);
+ensure(`public/dungeon-duo/view.js`, `if(W>=920&&!window.duoNet){`, `  if(W>=920){
+`, `  if(W>=920&&!window.duoNet){
+`);
+ensure(`public/dungeon-duo/view.js`, `(window.duoNet?(duoNet.me===i?'':duoNet.names[i]+': '):'P'+(i+1))+(ready[i]?'  Ready!':window.duoNet&&duoNet.me!==i?'choosing…':'  Confirm')`, `'P'+(i+1)+(ready[i]?'  Ready!':'  Confirm')`, `(window.duoNet?(duoNet.me===i?'':duoNet.names[i]+': '):'P'+(i+1))+(ready[i]?'  Ready!':window.duoNet&&duoNet.me!==i?'choosing…':'  Confirm')`);
+ensure(`public/dungeon-duo/view.js`, `if(!window.duoNet)label(i?'←  →   choose     ↑   confirm':'A  D   choose     W   confirm',`, `    label(i?'←  →   choose     ↑   confirm':'A  D   choose     W   confirm',`, `    if(!window.duoNet)label(i?'←  →   choose     ↑   confirm':'A  D   choose     W   confirm',`);
+ensure(`public/dungeon-duo/view.js`, `if(!window.duoNet||!duoNet.me)button(x,y+32,300,54,'Restart',start,colors[0]);`, `    button(x,y+32,300,54,'Restart',start,colors[0]);
+`, `    if(!window.duoNet||!duoNet.me)button(x,y+32,300,54,'Restart',start,colors[0]);
+`);
+ensure(`public/dungeon-duo/view.js`, `}else if(room===0&&age<6&&mode==='fight'&&(!window.duoNet||duoNet.me===i)){`, `    }else if(room===0&&age<6&&mode==='fight'){`, `    }else if(room===0&&age<6&&mode==='fight'&&(!window.duoNet||duoNet.me===i)){`);
 // Site rule: /tg-profile.js is the first element in <head> of every game page. It keeps progress per
 // profile, loads the shared controller and Settings, and applies the site volume. A game publisher that
 // replaces its page without it (Mission Mars, 27 Oct) gets it back here.

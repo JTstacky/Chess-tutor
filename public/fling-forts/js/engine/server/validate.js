@@ -21,6 +21,7 @@ const commands = {
   send: (m) => keys(m, ['t', 'k', 'u', 'x']) && oneOf(UNIT)(m.u) && num(m.x, 0, W),
   power: (m) => keys(m, ['t', 'k']),
   ult: (m) => keys(m, ['t', 'k']),
+  mode: (m) => keys(m, ['t', 'k', 'm']) && ['classic', 'frenzy', 'rapid', 'rich', 'turbo'].includes(m.m),
   rematch: (m) => keys(m, ['t', 'k', 'races']) && flag(m.races),
 };
 

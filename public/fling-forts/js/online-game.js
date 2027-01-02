@@ -3,7 +3,7 @@
 // collision and troop fight is computed once and both screens draw the same result. Guests send
 // orders ({t:'cmd', k, ...}, checked by engine/server/validate.js) and draw the snapshots.
 // Pure module (no DOM): node tests drive it through the real room and snapshot codec.
-import { createGame, rng, step, fire, setAmmo, build, autoBuild, send, upgradePower, ultimate, DT } from './sim.js';
+import { createGame, rulesOf, rng, step, fire, setAmmo, build, autoBuild, send, upgradePower, ultimate, DT } from './sim.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const SKIP = new Set(['rand', 'fx', 'events', 'sent']);
@@ -50,7 +50,7 @@ export class FlingGame {
 
   begin(races) {
     this.seed = (this.seed * 1103515245 + 12345) & 0x7fffffff;
-    this.s = createGame({ mode: 'online', seed: this.seed, races });
+    this.s = createGame({ mode: 'online', seed: this.seed, races, rules: this.rules });
     this.stage = 'play';
     this.events.push({ k: 'start', races });
   }
@@ -58,7 +58,9 @@ export class FlingGame {
   command(id, m) {
     const p = this.sideOf(id);
     if (p !== 0 && p !== 1) return;
+    if (m.k === 'mode') { if (p === 0) { this.rules = m.m; this.led = true; } return; }
     if (m.k === 'rematch') {
+      if (this.led && p !== 0) return;
       if (this.stage !== 'play' || this.s?.phase !== 'over') return;
       if (m.races || !this.s) this.toPick(); else this.begin(this.s.races);
       return;
@@ -87,7 +89,7 @@ export class FlingGame {
   tick(dt) {
     if (this.stage !== 'play' || this.paused()) return;
     // the room ticks at 60 Hz = the rules' fixed step
-    for (let n = Math.max(1, Math.round(dt / DT)); n > 0; n--) step(this.s, DT);
+    for (let n = Math.max(1, Math.round(dt / DT)) * rulesOf(this.s).speed; n > 0; n--) step(this.s, DT);
     // one-shot things go out as events (delivered exactly once, in order); the state carries the rest
     for (const f of this.s.fx) if (!f.sent) { f.sent = true; const c = { ...f }; delete c.sent; this.events.push({ k: 'fx', f: pack(c) }); }
     const evs = this.s.events;
@@ -107,7 +109,7 @@ export class FlingGame {
   onLeave() { /* the match pauses (paused()) until the seat's token reconnects */ }
 
   checkpoint() {
-    return { v: 1, seed: this.seed, stage: this.stage, pick: this.pick, events: this.events,
+    return { v: 1, rules: this.rules, led: this.led, seed: this.seed, stage: this.stage, pick: this.pick, events: this.events,
       state: this.s ? { ...this.s, rand: undefined } : null,
       rngState: this.s?.rand.getState() ?? null };
   }
@@ -117,7 +119,7 @@ export class FlingGame {
     const game = new FlingGame(room, { seed: data.seed });
     game.stage = data.stage;
     game.pick = data.pick;
-    game.s = data.state;
+    game.s = data.state; game.rules = data.rules || data.state?.rules; game.led = !!data.led;
     if (game.s) {
       if (!Number.isInteger(data.rngState)) throw Error('Missing RNG checkpoint');
       game.s.rand = rng(game.s.seed);

@@ -322,6 +322,12 @@
   }
   if (pid && get(OWNER) !== pid) { goAccount('switch=1'); return; }   // another tab switched profile: switch there, come back
 
+  // Play together (/tg-together.js): on the home page, and wherever this tab goes while it is in a room. Written into the page
+  // here, so that it runs before the game's own scripts. The table games ask TGOffline who is playing, as in the tablets' app.
+  window.TGOffline = { playing: function () { return { id: pid || '', name: get('evonline.user') || 'You' }; } };
+  var party = null; try { party = sessionStorage.getItem('tg.party'); } catch (e) { }
+  if ((party || /^\/(index\.html)?$/.test(location.pathname)) && document.readyState === 'loading') document.write('<script src="/tg-together.js"><\/script>');
+
   // Another tab switching profile or signing out while this game runs: stop and reload, so nothing mixes.
   addEventListener('storage', function (e) {
     if (e.key === null || e.key === OWNER || e.key === PID || e.key === TOKEN) { document.documentElement.style.visibility = 'hidden'; location.reload(); }

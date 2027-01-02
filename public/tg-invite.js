@@ -123,6 +123,7 @@
           if (!retry) { $('[data-create]').hidden = false; $('[data-create]').disabled = false; $('[data-create]').textContent = 'Start another invite'; }
           say(e.code === 4410 ? 'This game has ended.' : e.code === 4001 ? 'This profile opened the game in another tab.' : 'Disconnected. Your server save is kept. Check sign-in and access, then reconnect.');
           options.onDisconnect?.(api);
+          if (retry && room && window.TGLan && TGLan.linked()) setTimeout(function () { if (!stopped && socket === connection) connect(false); }, 2500);
         };
         socket.onerror = function () { /* onclose supplies a single useful status */ };
       } catch (e) { say(e.message); $('[data-create]').disabled = false; $('[data-join]').disabled = false; $('[data-reconnect]').disabled = false; }
@@ -148,6 +149,7 @@
     $('[data-share]').onclick = async () => { try { await navigator.share({ title: 'Play ' + (options.title || (options.game === 'chess' ? 'chess' : 'Heroes II')) + ' on Teng Games', url: $('[data-link]').value }); } catch {} };
     $('[data-leave]').onclick = close;
     window.addEventListener('pagehide', close, { once: true });
+    if (code && window.TGLan && TGLan.linked()) setTimeout(function () { connect(false); }, 0);
     return api;
   }
   window.TengInvite = { mount: mount };
